@@ -1,46 +1,23 @@
-# Astro Starter Kit: Basics
+# Legendarium
 
-```sh
-npm create astro@latest -- --template basics
-```
+Авторский мир приземлённого тёмного фэнтези. Сайт читается как путешествие: туман, звук, библиотека в северной башне, карта.
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Astro 7 + Tailwind 4, хостинг Vercel, домен legendarium.cc.
 
-## 🚀 Project Structure
+## Команды
 
-Inside of your Astro project, you'll see the following folders and files:
+| Команда           | Действие                                   |
+| :---------------- | :----------------------------------------- |
+| `npm install`     | Установить зависимости                     |
+| `npm run dev`     | Локальный сервер на `localhost:4321`       |
+| `npm run build`   | Собрать сайт в `./dist/` (проверять перед коммитом) |
+| `npm run preview` | Посмотреть собранный сайт локально         |
 
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
+## Структура
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- `src/pages/index.astro`: главная (порог, туман, кадр, библиотека, карта).
+- `src/pages/library.astro`, `src/pages/library/[slug].astro`: библиотека и страницы текстов.
+- `src/content/library/*.md`: сами тексты.
+- `src/layouts/Base.astro`, `src/styles/global.css`: общая шапка и стили.
+- `public/art/`, `public/audio/`: арт и музыка.
+- `docs/`: канон и заметки по миру (на сайт не попадают).

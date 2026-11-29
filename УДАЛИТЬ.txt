@@ -1,0 +1,14 @@
+Удалить из проекта (после замены файлов из этого архива):
+
+src/pages/world/        (папка)
+src/lib/                (папка целиком: world.ts, wikilinks.mjs)
+src/plugins/            (папка целиком: remark-wikilinks.mjs)
+src/assets/world/       (папка)
+.astro/dev.log          (старый лог, он и так в .gitignore)
+
+Затем в терминале из папки проекта:
+  npm install
+  npm run build
+  git add -A
+  git commit -m "Remove encyclopedia, clean up project"
+  git push origin main
