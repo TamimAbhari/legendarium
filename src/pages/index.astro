@@ -21,6 +21,7 @@ const start = startSlugs
     </div>
   </div>
 
+  <div class="backdrop" id="backdrop" aria-hidden="true"></div>
   <canvas id="fog" aria-hidden="true"></canvas>
   <button type="button" class="mute" id="mute" hidden>Звук включён</button>
 
@@ -113,6 +114,25 @@ const start = startSlugs
     pointer-events: none;
     z-index: 5;
   }
+  /* арт за туманом: появляется только если файл существует */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    transition: opacity 3s ease;
+    filter: brightness(0.7) saturate(0.8);
+  }
+  .backdrop.has-art { opacity: 1; }
+  .backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 55%, rgba(13, 16, 17, 0.45), rgba(13, 16, 17, 0.9) 95%);
+  }
+
   /* запасной вариант, если нет WebGL */
   .no-gl #fog { display: none; }
   .no-gl body::after {
@@ -237,9 +257,16 @@ const start = startSlugs
   const gate = document.getElementById('gate');
   const mute = document.getElementById('mute');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MUSIC_SRC = '/audio/fog-theme.m4a'; // файл лежит в public/audio/
-  const MUSIC_VOLUME = 0.2; // 0..1
-  const BELL_VOLUME = 0.01; // громкость колоколов при наведении, 0..1
+  const MUSIC_SRC = '/audio/fog-theme.mp3'; // файл лежит в public/audio/
+  const MUSIC_VOLUME = 0.45; // 0..1
+  const BELL_VOLUME = 0.04; // громкость колоколов при наведении, 0..1
+  const ART_SRC = '/art/backdrop.jpg'; // положи арт в public/art/
+  const backdrop = document.getElementById('backdrop');
+  if (backdrop) {
+    const img = new Image();
+    img.onload = () => { backdrop.style.backgroundImage = `url(${ART_SRC})`; backdrop.classList.add('has-art'); };
+    img.src = ART_SRC;
+  }
   root.setAttribute('data-theme', 'dark'); // на главной всегда ночь; выбор темы на других страницах не трогаем
 
   /* ---------- звук ---------- */
@@ -278,7 +305,7 @@ const start = startSlugs
     mute?.removeAttribute('hidden');
     if (withSound) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      // положи свой трек в public/audio/fog-theme.m4a; если файла нет, играть будут только колокола
+      // положи свой трек в public/audio/fog-theme.mp3; если файла нет, играть будут только колокола
       ambient = new Audio(MUSIC_SRC);
       ambient.loop = true;
       ambient.volume = MUSIC_VOLUME;
@@ -330,16 +357,23 @@ const start = startSlugs
         return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x),
                    mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
       }
-      float fbm(vec2 p){
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 4; i++){ v += a * n(p); p = p * 2.0 + vec2(17.3, 4.1); a *= 0.5; }
-        return v / 0.9375;
+      // oct = Detail, gain = Roughness, 2.1 = Lacunarity (как в ноде Noise Texture в Blender)
+      float fbm(vec2 p, float oct, float gain){
+        float v = 0.0, a = 1.0, s = 0.0;
+        for (int i = 0; i < 7; i++){
+          if (float(i) >= oct) break;
+          v += a * n(p); s += a;
+          p = p * 2.1 + vec2(17.3, 4.1);
+          a *= gain;
+        }
+        return v / s;
       }
       // пласт тумана: вытянут по горизонтали, едет только вбок, по вертикали лишь слегка волнуется
-      float bank(vec2 uv, float fx, float fy, float speed, float seed){
+      float bank(vec2 uv, float fx, float fy, float speed, float seed, float oct){
         vec2 p = vec2(uv.x * fx - t * speed, uv.y * fy + seed);
+        p.x += 0.35 * (n(vec2(p.y * 1.3 + seed, t * 0.02)) - 0.5); // лёгкое искажение (Distortion)
         p.y += 0.7 * (n(vec2(p.x * 0.4 + seed, t * 0.03)) - 0.5);
-        return fbm(p);
+        return fbm(p, oct, 0.55);
       }
       vec4 over(vec4 acc, vec3 col, float a){
         return vec4(col * a + acc.rgb * (1.0 - a), a + acc.a * (1.0 - a));
@@ -351,9 +385,10 @@ const start = startSlugs
         float hole = mix(0.15, 1.0, smoothstep(0.0, 1.0, d));
 
         // три пласта на разной «глубине»: чем ближе, тем быстрее, плотнее и светлее
-        float farD  = smoothstep(0.30, 0.80, bank(uv, 0.55, 2.2, 0.025, 1.7));
-        float midD  = smoothstep(0.34, 0.78, bank(uv, 0.80, 3.0, 0.050, 6.3));
-        float nearD = smoothstep(0.38, 0.76, bank(uv, 1.10, 3.8, 0.085, 11.9));
+        float fine  = fbm(vec2(uv.x * 5.0 - t * 0.11, uv.y * 16.0), 3.0, 0.5); // тонкие горизонтальные прядки
+        float farD  = smoothstep(0.34, 0.72, bank(uv, 0.55, 2.2, 0.025, 1.7, 4.0));
+        float midD  = smoothstep(0.36, 0.70, bank(uv, 0.80, 3.0, 0.050, 6.3, 5.0)) * (0.7 + 0.6 * fine);
+        float nearD = smoothstep(0.38, 0.68, bank(uv, 1.10, 3.8, 0.085, 11.9, 6.0)) * (0.55 + 0.9 * fine);
 
         float low = 1.0 - smoothstep(0.0, 0.85, st.y);
         float yb = (st.y - 0.38) / 0.30;
