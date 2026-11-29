@@ -92,6 +92,16 @@ const start = startSlugs
     color: var(--ash);
     font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   }
+  body .skip-link { position: absolute; left: -9999px; top: 0; z-index: 30; background: var(--night); color: var(--ash); padding: 0.6rem 1rem; }
+  body .skip-link:focus { left: 1rem; top: 1rem; }
+  body .site-header { position: relative; z-index: 7; background: transparent; border: 0; box-shadow: none; }
+  body .site-header .wrap { display: flex; justify-content: space-between; align-items: center; max-width: 64rem; margin: 0 auto; padding: 1.5rem; }
+  body .wordmark { color: var(--ash); text-decoration: none; font-size: 1.15rem; letter-spacing: 0.04em; }
+  body .site-nav { display: flex; align-items: center; gap: 1.6rem; }
+  body .site-nav a, body .site-nav .nav-button { color: var(--mist); text-decoration: none; background: none; border: 0; padding: 0; }
+  body .site-nav a:hover, body .wordmark:hover { color: var(--manisat); }
+  body .theme-toggle { display: none; }
+  body .site-footer { position: relative; z-index: 7; text-align: center; color: var(--mist); font-size: 0.85rem; padding: 2rem 1rem; background: transparent; border: 0; }
 </style>
 
 <style>
@@ -181,7 +191,7 @@ const start = startSlugs
   .byline a:hover { color: var(--manisat); }
 
   /* блоки ниже */
-  .block { max-width: 34rem; margin: 0 auto; padding: 4rem 1.5rem; position: relative; z-index: 6; }
+  .block { max-width: 34rem; margin: 0 auto; padding: 4rem 1.5rem; }
   .block h2 { font-weight: 400; font-size: 1.5rem; margin: 0 0 1rem; text-align: center; }
   .block > p, .lead { text-align: center; }
   .fac { text-align: left; }
@@ -227,6 +237,7 @@ const start = startSlugs
   const gate = document.getElementById('gate');
   const mute = document.getElementById('mute');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.setAttribute('data-theme', 'dark'); // на главной всегда ночь; выбор темы на других страницах не трогаем
 
   /* ---------- звук ---------- */
   let ctx = null;
@@ -334,13 +345,13 @@ const start = startSlugs
         float nearF = smoothstep(0.38, 0.80, fbm(vec2(uv.x * 0.9 - t * 0.16, uv.y * 1.6) + 1.8 * w));
         float ground = 1.0 - smoothstep(0.0, 0.75, st.y);
         float edge = smoothstep(0.55, 1.0, abs(st.x - 0.5) * 2.0);
-        float nearMask = clamp(ground * 0.9 + edge * 0.6 + 0.12, 0.0, 1.0);
+        float nearMask = clamp(ground * 0.8 + edge * 0.5 + 0.35, 0.0, 1.0);
 
-        float d = length(gl_FragCoord.xy - m) / (r.y * 0.30);
+        float d = length(gl_FragCoord.xy - m) / (r.y * 0.34);
         float hole = mix(0.15, 1.0, smoothstep(0.0, 1.0, d));
 
-        float a = (far * 0.30 + nearF * nearMask * 0.50) * hole;
-        vec3 col = mix(vec3(0.55, 0.62, 0.62), vec3(0.78, 0.83, 0.80), nearF);
+        float a = (far * 0.25 + nearF * nearMask * 0.70) * hole;
+        vec3 col = mix(vec3(0.50, 0.57, 0.57), vec3(0.80, 0.85, 0.82), nearF);
         gl_FragColor = vec4(col * a, a);
       }`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -379,7 +390,7 @@ const start = startSlugs
     addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
 
     function frame(ms) {
-      const t = ms / 1000;
+      const t = (ms / 1000) * (reduce ? 0.25 : 1.4);
       if (!touched) target = { x: innerWidth * (0.5 + 0.18 * Math.sin(t * 0.15)), y: innerHeight * (0.55 + 0.1 * Math.cos(t * 0.11)) };
       cur.x += (target.x - cur.x) * 0.06;
       cur.y += (target.y - cur.y) * 0.06;
@@ -387,7 +398,7 @@ const start = startSlugs
       gl.uniform1f(uT, t);
       gl.uniform2f(uM, cur.x * scale, (innerHeight - cur.y) * scale);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (!reduce) requestAnimationFrame(frame);
+      requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
   }
