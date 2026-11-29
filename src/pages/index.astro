@@ -238,7 +238,7 @@ const start = startSlugs
   const mute = document.getElementById('mute');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const MUSIC_SRC = '/audio/fog-theme.m4a'; // файл лежит в public/audio/
-  const MUSIC_VOLUME = 0.20; // 0..1
+  const MUSIC_VOLUME = 0.2; // 0..1
   const BELL_VOLUME = 0.01; // громкость колоколов при наведении, 0..1
   root.setAttribute('data-theme', 'dark'); // на главной всегда ночь; выбор темы на других страницах не трогаем
 
@@ -278,7 +278,7 @@ const start = startSlugs
     mute?.removeAttribute('hidden');
     if (withSound) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      // положи свой трек в public/audio/fog-theme.mp3; если файла нет, играть будут только колокола
+      // положи свой трек в public/audio/fog-theme.m4a; если файла нет, играть будут только колокола
       ambient = new Audio(MUSIC_SRC);
       ambient.loop = true;
       ambient.volume = MUSIC_VOLUME;
@@ -326,36 +326,50 @@ const start = startSlugs
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){
         vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
+        f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
         return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x),
                    mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
       }
       float fbm(vec2 p){
         float v = 0.0, a = 0.5;
-        for (int i = 0; i < 4; i++){ v += a * n(p); p = p * 2.03 + 11.7; a *= 0.5; }
-        return v;
+        for (int i = 0; i < 4; i++){ v += a * n(p); p = p * 2.0 + vec2(17.3, 4.1); a *= 0.5; }
+        return v / 0.9375;
+      }
+      // пласт тумана: вытянут по горизонтали, едет только вбок, по вертикали лишь слегка волнуется
+      float bank(vec2 uv, float fx, float fy, float speed, float seed){
+        vec2 p = vec2(uv.x * fx - t * speed, uv.y * fy + seed);
+        p.y += 0.7 * (n(vec2(p.x * 0.4 + seed, t * 0.03)) - 0.5);
+        return fbm(p);
+      }
+      vec4 over(vec4 acc, vec3 col, float a){
+        return vec4(col * a + acc.rgb * (1.0 - a), a + acc.a * (1.0 - a));
       }
       void main(){
         vec2 uv = gl_FragCoord.xy / r.y;
         vec2 st = gl_FragCoord.xy / r;
-
-        // дальний слой: широкая медленная дымка, которая «перетекает» сама в себя
-        vec2 q = vec2(fbm(uv * 1.2 + t * 0.05), fbm(uv * 1.2 + 5.2 - t * 0.04));
-        float far = smoothstep(0.30, 0.85, fbm(uv * 1.8 + 2.0 * q + vec2(t * 0.06, 0.0)));
-
-        // ближний слой: быстрые рваные полосы, идущие поперёк кадра
-        vec2 w = vec2(fbm(uv * 0.8 + vec2(t * 0.10, 3.0)), fbm(uv * 0.8 + vec2(9.0, -t * 0.07)));
-        float nearF = smoothstep(0.38, 0.80, fbm(vec2(uv.x * 0.9 - t * 0.16, uv.y * 1.6) + 1.8 * w));
-        float ground = 1.0 - smoothstep(0.0, 0.75, st.y);
-        float edge = smoothstep(0.55, 1.0, abs(st.x - 0.5) * 2.0);
-        float nearMask = clamp(ground * 0.8 + edge * 0.5 + 0.35, 0.0, 1.0);
-
         float d = length(gl_FragCoord.xy - m) / (r.y * 0.34);
         float hole = mix(0.15, 1.0, smoothstep(0.0, 1.0, d));
 
-        float a = (far * 0.25 + nearF * nearMask * 0.70) * hole;
-        vec3 col = mix(vec3(0.50, 0.57, 0.57), vec3(0.80, 0.85, 0.82), nearF);
-        gl_FragColor = vec4(col * a, a);
+        // три пласта на разной «глубине»: чем ближе, тем быстрее, плотнее и светлее
+        float farD  = smoothstep(0.30, 0.80, bank(uv, 0.55, 2.2, 0.025, 1.7));
+        float midD  = smoothstep(0.34, 0.78, bank(uv, 0.80, 3.0, 0.050, 6.3));
+        float nearD = smoothstep(0.38, 0.76, bank(uv, 1.10, 3.8, 0.085, 11.9));
+
+        float low = 1.0 - smoothstep(0.0, 0.85, st.y);
+        float yb = (st.y - 0.38) / 0.30;
+        float midBand = exp(-yb * yb);
+        float side = smoothstep(0.5, 1.0, abs(st.x - 0.5) * 2.0);
+
+        float aFar  = farD * 0.20 * (0.5 + 0.5 * low) * mix(0.4, 1.0, hole);
+        float aMid  = midD * 0.30 * midBand * hole;
+        float aNear = nearD * clamp(low * 0.9 + side * 0.35 + 0.15, 0.0, 1.0) * 0.55 * hole;
+
+        vec4 acc = vec4(0.0);
+        acc = over(acc, vec3(0.42, 0.48, 0.49), aFar);
+        acc = over(acc, vec3(0.62, 0.68, 0.67), aMid);
+        acc = over(acc, vec3(0.80, 0.84, 0.82), aNear);
+        acc += (h(gl_FragCoord.xy + fract(t)) - 0.5) * 0.004 * acc.a; // чтобы в тёмных градиентах не было ступенек
+        gl_FragColor = acc;
       }`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const prog = gl.createProgram();
