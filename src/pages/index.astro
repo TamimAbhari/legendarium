@@ -442,7 +442,8 @@ const start = startSlugs
     addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
 
     function frame(ms) {
-      const t = (ms / 1000) * (reduce ? 0.25 : 1.4);
+      const FOG_SPEED = 0.9; // общая скорость тумана: больше быстрее, меньше медленнее
+      const t = (ms / 1000) * (reduce ? FOG_SPEED * 0.18 : FOG_SPEED);
       if (!touched) target = { x: innerWidth * (0.5 + 0.18 * Math.sin(t * 0.15)), y: innerHeight * (0.55 + 0.1 * Math.cos(t * 0.11)) };
       cur.x += (target.x - cur.x) * 0.06;
       cur.y += (target.y - cur.y) * 0.06;
