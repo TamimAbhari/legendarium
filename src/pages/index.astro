@@ -12,61 +12,362 @@ const start = startSlugs
 ---
 
 <Base>
+  <!-- Порог: нужен, потому что браузеры не разрешают звук без клика -->
+  <div class="gate" id="gate" role="dialog" aria-label="Вход на сайт">
+    <p class="gate-line">Здесь плохо видно, зато хорошо слышно.</p>
+    <div class="gate-actions">
+      <button type="button" data-sound="on">Войти со звуком</button>
+      <button type="button" data-sound="off">Войти без звука</button>
+    </div>
+  </div>
+
+  <canvas id="fog" aria-hidden="true"></canvas>
+  <button type="button" class="mute" id="mute" hidden>Звук включён</button>
+
   <section class="hero">
-    <h1 class="display">Legendarium</h1>
-    <p>
-      Legendarium — оригинальный авторский мир, а этот сайт — его первоисточник: всё, что известно о
-      мире, собрано и записано здесь. Я, Abhari Tamim, создатель этого мира и автор всех материалов.
-      Цель проекта — создать и постоянно расширять большой, подробно проработанный мир со своей
-      историей, культурой, языками и верованиями, а также писать по нему художественные
-      произведения. На сайте две части: энциклопедия, где изложены факты о мире, и библиотека, где
-      лежат рассказы, стихи и рукописи, написанные от лица жителей этого мира.
+    <p class="scene">
+      <span class="l" style="--d:0.4s">Горы на севере. Степь на юге, а за ней море, которого отсюда не видно.</span>
+      <span class="l" style="--d:1.6s">Впереди армия.</span>
+      <span class="l" style="--d:3s">Он сошёл с коня и сделал шаг вперёд. Когда магия вышла из него, он упал на колени.</span>
+      <span class="l" style="--d:4.4s">Белый конь остался рядом и не понимал, что сейчас случится.</span>
     </p>
-    <a class="button" href="/world/overview/">Обзор мира за пять минут</a>
+    <div class="hero-actions l" style="--d:5.6s">
+      <a class="cta" href="/world/free-people/" data-bell="196">Что случилось в тот день</a>
+      <a class="quiet" href="/library/" data-bell="262">Читать библиотеку</a>
+    </div>
+    <p class="byline l" style="--d:6.4s">
+      Legendarium: приземлённое тёмное фэнтези. Автор мира: Abhari Tamim.
+      <a href="/world/overview/" data-bell="220">Обзор мира за пять минут</a>
+    </p>
   </section>
 
-  <section class="section" aria-labelledby="factions-title">
-    <h2 class="section-title" id="factions-title">Фракции</h2>
-    <div class="faction-scroller" tabindex="0" role="region" aria-label="Фракции, прокручивается по горизонтали">
-      {factions.map((f) => (
-        <a class="faction-card" href={`/world/${f.id}/`}>
-          <span class="fc-kind">{f.data.category}</span>
-          <span class="fc-title display">{f.data.title}</span>
-          <span class="fc-summary">{f.data.summary}</span>
-        </a>
-      ))}
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="ways-title">
-    <h2 class="section-title" id="ways-title">Два способа читать</h2>
-    <div class="two-ways">
-      <a class="way" href="/world/">
-        <span class="way-title display">Энциклопедия</span>
-        <span>Справка о мире: земли, народы, организации, события и магия. Здесь только факты от автора.</span>
-      </a>
-      <a class="way" href="/library/">
-        <span class="way-title display">Библиотека</span>
-        <span>Тексты для чтения: рассказы, песни, хроники и записки жителей мира. Герои могут ошибаться.</span>
-      </a>
-    </div>
+  <section class="block" aria-labelledby="read-title">
+    <h2 id="read-title">Голоса из тумана</h2>
+    <p class="lead">
+      Рассказы, песни и записки тех, кто там жил. Они помнят по-разному, и не всё в них правда.
+    </p>
+    <p><a class="quiet" href="/library/" data-bell="262">Открыть библиотеку</a></p>
   </section>
 
   {start.length > 0 && (
-    <section class="section" aria-labelledby="start-title">
-      <h2 class="section-title" id="start-title">С чего начать</h2>
-      <ul class="entry-list">
-        {start.map((entry) => (
+    <section class="block" aria-labelledby="start-title">
+      <h2 id="start-title">Если хочется понять</h2>
+      <ul class="paths">
+        {start.map((entry, i) => (
           <li>
-            <a href={`/world/${entry.id}/`}>
-              <span class="entry-title">{entry.data.title}</span>
-              <span class="entry-summary">{entry.data.summary}</span>
+            <a href={`/world/${entry.id}/`} data-bell={150 + i * 40}>
+              <span class="p-title">{entry.data.title}</span>
+              <span class="p-sum">{entry.data.summary}</span>
             </a>
           </li>
         ))}
       </ul>
-      <p style="margin-top: 1.25rem;"><a href="/world/">Все статьи энциклопедии</a></p>
+      <p><a class="quiet" href="/world/" data-bell="175">Вся энциклопедия</a></p>
     </section>
   )}
 
+  <section class="block" aria-labelledby="factions-title">
+    <h2 id="factions-title">Силы, которые держат этот мир</h2>
+    <div class="scroller" tabindex="0" role="region" aria-label="Фракции, прокручивается по горизонтали">
+      {factions.map((f, i) => (
+        <a class="fac" href={`/world/${f.id}/`} data-bell={140 + i * 37}>
+          <span class="fac-kind">{f.data.category}</span>
+          <span class="fac-title">{f.data.title}</span>
+          <span class="fac-sum">{f.data.summary}</span>
+        </a>
+      ))}
+    </div>
+  </section>
 </Base>
+
+<style is:global>
+  :root {
+    --night: #0d1011;
+    --ash: #d6d9d3;
+    --mist: #8d9a96;
+    --manisat: #d9b84a;
+  }
+  body {
+    background: var(--night);
+    color: var(--ash);
+    font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  }
+</style>
+
+<style>
+  #fog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  /* запасной вариант, если нет WebGL */
+  .no-gl #fog { display: none; }
+  .no-gl body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 120%, rgba(150, 165, 160, 0.22), transparent 60%);
+  }
+
+  /* порог */
+  .gate {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-content: center;
+    gap: 2rem;
+    padding: 2rem;
+    text-align: center;
+    background: var(--night);
+    transition: opacity 2.2s ease, visibility 0s linear 2.2s;
+  }
+  .gate.open { opacity: 0; visibility: hidden; pointer-events: none; }
+  .gate-line { font-size: clamp(1.3rem, 4vw, 1.9rem); letter-spacing: 0.01em; margin: 0; }
+  .gate-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+  .gate button, .mute {
+    font: inherit;
+    color: var(--ash);
+    background: transparent;
+    border: 1px solid var(--mist);
+    padding: 0.7rem 1.3rem;
+    cursor: pointer;
+  }
+  .gate button:hover, .mute:hover { border-color: var(--manisat); color: var(--manisat); }
+  .mute {
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 10;
+    font-size: 0.85rem;
+    padding: 0.4rem 0.8rem;
+    background: rgba(13, 16, 17, 0.7);
+  }
+
+  /* главный кадр */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2rem;
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 4rem 1.5rem;
+  }
+  .scene { margin: 0; font-size: clamp(1.25rem, 3.4vw, 1.7rem); line-height: 1.6; }
+  .scene .l { display: block; margin-bottom: 0.9rem; }
+  .l { opacity: 0; filter: blur(10px); animation: emerge 3.2s ease forwards; animation-delay: var(--d, 0s); }
+  @keyframes emerge { to { opacity: 1; filter: blur(0); } }
+
+  .hero-actions { display: flex; gap: 1.5rem; align-items: baseline; flex-wrap: wrap; }
+  .cta {
+    color: var(--night);
+    background: var(--manisat);
+    padding: 0.8rem 1.4rem;
+    text-decoration: none;
+  }
+  .cta:hover { background: #ecd072; }
+  .quiet { color: var(--ash); text-decoration-color: var(--mist); text-underline-offset: 0.25em; }
+  .quiet:hover { color: var(--manisat); }
+  .byline { margin: 0; font-size: 0.9rem; color: var(--mist); line-height: 1.7; }
+  .byline a { color: var(--mist); }
+  .byline a:hover { color: var(--manisat); }
+
+  /* блоки ниже */
+  .block { max-width: 34rem; margin: 0 auto; padding: 4rem 1.5rem; position: relative; z-index: 6; }
+  .block h2 { font-weight: 400; font-size: 1.5rem; margin: 0 0 1rem; }
+  .lead { line-height: 1.7; color: var(--ash); margin: 0 0 1.2rem; }
+
+  .paths { list-style: none; margin: 0 0 1.5rem; padding: 0; }
+  .paths li { border-top: 1px solid rgba(141, 154, 150, 0.3); }
+  .paths a { display: block; padding: 1.1rem 0; text-decoration: none; color: inherit; }
+  .p-title { display: block; font-size: 1.15rem; }
+  .p-sum { display: block; color: var(--mist); font-size: 0.95rem; line-height: 1.6; margin-top: 0.3rem; }
+  .paths a:hover .p-title { color: var(--manisat); }
+
+  .scroller {
+    display: flex;
+    gap: 2rem;
+    overflow-x: auto;
+    padding: 0.5rem 0 1.5rem;
+    scroll-snap-type: x proximity;
+  }
+  .fac {
+    flex: 0 0 15rem;
+    scroll-snap-align: start;
+    border-top: 1px solid rgba(141, 154, 150, 0.3);
+    padding-top: 1rem;
+    text-decoration: none;
+    color: inherit;
+  }
+  .fac-kind { display: block; font-size: 0.8rem; color: var(--mist); }
+  .fac-title { display: block; font-size: 1.15rem; margin: 0.3rem 0; }
+  .fac-sum { display: block; font-size: 0.92rem; line-height: 1.6; color: var(--mist); }
+  .fac:hover .fac-title { color: var(--manisat); }
+
+  a:focus-visible, button:focus-visible, .scroller:focus-visible { outline: 2px solid var(--manisat); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .l { animation: none; opacity: 1; filter: none; }
+    .gate { transition: none; }
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const gate = document.getElementById('gate');
+  const mute = document.getElementById('mute');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- звук ---------- */
+  let ctx = null;
+  let soundOn = false;
+  let ambient = null;
+
+  function bell(freq) {
+    if (!soundOn || !ctx) return;
+    const now = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = 0.12;
+    out.connect(ctx.destination);
+    [1, 2.76, 5.4, 8.93].forEach((ratio, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq * ratio;
+      g.gain.setValueAtTime(1 / (i + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6 / (i + 1));
+      o.connect(g).connect(out);
+      o.start(now);
+      o.stop(now + 2.8);
+    });
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    if (mute) mute.textContent = on ? 'Звук включён' : 'Звук выключен';
+    if (ambient) { on ? ambient.play().catch(() => {}) : ambient.pause(); }
+    sessionStorage.setItem('fog-sound', on ? 'on' : 'off');
+  }
+
+  function enter(withSound) {
+    gate?.classList.add('open');
+    mute?.removeAttribute('hidden');
+    if (withSound) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      // положи свой трек в public/audio/fog-theme.mp3; если файла нет, играть будут только колокола
+      ambient = new Audio('/audio/fog-theme.mp3');
+      ambient.loop = true;
+      ambient.volume = 0.45;
+    }
+    setSound(withSound);
+    sessionStorage.setItem('fog-entered', '1');
+    if (withSound) bell(196);
+  }
+
+  gate?.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => enter(b.dataset.sound === 'on'))
+  );
+  mute?.addEventListener('click', () => {
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ambient = new Audio('/audio/fog-theme.mp3'); ambient.loop = true; ambient.volume = 0.45; }
+    setSound(!soundOn);
+  });
+
+  // при повторном заходе в рамках сессии порог пропускаем, звук включается только по клику на кнопку звука
+  if (sessionStorage.getItem('fog-entered')) {
+    gate?.classList.add('open');
+    mute?.removeAttribute('hidden');
+    if (mute) mute.textContent = 'Звук выключен';
+  }
+
+  document.querySelectorAll('[data-bell]').forEach((el) => {
+    const f = Number(el.getAttribute('data-bell'));
+    el.addEventListener('mouseenter', () => bell(f));
+    el.addEventListener('focus', () => bell(f));
+  });
+
+  /* ---------- туман (WebGL) ---------- */
+  const canvas = document.getElementById('fog');
+  const gl = canvas && canvas.getContext('webgl', { premultipliedAlpha: true });
+  if (!gl) {
+    root.classList.add('no-gl');
+  } else {
+    const vs = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
+    const fs = `
+      precision mediump float;
+      uniform vec2 r; uniform float t; uniform vec2 m;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x),
+                   mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p){
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++){ v += a * n(p); p = p * 2.03 + 11.7; a *= 0.5; }
+        return v;
+      }
+      void main(){
+        vec2 uv = gl_FragCoord.xy / r.y;
+        float f = fbm(uv * 1.7 + vec2(t * 0.020, t * 0.008));
+        f = 0.6 * f + 0.4 * fbm(uv * 3.4 - vec2(t * 0.030, 0.0) + f);
+        float d = length(gl_FragCoord.xy - m) / (r.y * 0.30);
+        float hole = mix(0.12, 1.0, smoothstep(0.0, 1.0, d));
+        float a = smoothstep(0.28, 0.85, f) * 0.40 * hole;
+        gl_FragColor = vec4(vec3(0.66, 0.72, 0.70) * a, a);
+      }`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+    const uR = gl.getUniformLocation(prog, 'r');
+    const uT = gl.getUniformLocation(prog, 't');
+    const uM = gl.getUniformLocation(prog, 'm');
+
+    const scale = 0.5; // туман мягкий, разрешение можно снижать ради слабых телефонов
+    function resize() {
+      canvas.width = Math.floor(innerWidth * scale);
+      canvas.height = Math.floor(innerHeight * scale);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    resize();
+    addEventListener('resize', resize);
+
+    // светлое пятно следует за курсором или пальцем; без ввода медленно плывёт само
+    let target = { x: innerWidth / 2, y: innerHeight * 0.55 };
+    let cur = { ...target };
+    let touched = false;
+    const move = (x, y) => { target = { x, y }; touched = true; };
+    addEventListener('pointermove', (e) => move(e.clientX, e.clientY));
+    addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+
+    function frame(ms) {
+      const t = ms / 1000;
+      if (!touched) target = { x: innerWidth * (0.5 + 0.18 * Math.sin(t * 0.15)), y: innerHeight * (0.55 + 0.1 * Math.cos(t * 0.11)) };
+      cur.x += (target.x - cur.x) * 0.06;
+      cur.y += (target.y - cur.y) * 0.06;
+      gl.uniform2f(uR, canvas.width, canvas.height);
+      gl.uniform1f(uT, t);
+      gl.uniform2f(uM, cur.x * scale, (innerHeight - cur.y) * scale);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!reduce) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+</script>
