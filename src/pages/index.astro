@@ -171,7 +171,7 @@ const start = startSlugs
     margin: 0 auto;
     padding: 2rem 1.5rem 5rem;
   }
-  .scene { margin: 0; font-size: clamp(1.25rem, 3.4vw, 1.7rem); line-height: 1.6; }
+  .scene { margin: 0; font-size: clamp(1.25rem, 3.4vw, 1.7rem); line-height: 1.6; color: #f6f7f2; text-shadow: 0 0 14px rgba(13, 16, 17, 0.7); }
   .scene .l { display: block; margin-bottom: 0.9rem; }
   .l { opacity: 0; filter: blur(10px); animation: emerge 3.2s ease forwards; animation-delay: var(--d, 0s); }
   @keyframes emerge { to { opacity: 1; filter: blur(0); } }
@@ -237,6 +237,9 @@ const start = startSlugs
   const gate = document.getElementById('gate');
   const mute = document.getElementById('mute');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MUSIC_SRC = '/audio/fog-theme.mp3'; // файл лежит в public/audio/
+  const MUSIC_VOLUME = 0.45; // 0..1
+  const BELL_VOLUME = 0.04; // громкость колоколов при наведении, 0..1
   root.setAttribute('data-theme', 'dark'); // на главной всегда ночь; выбор темы на других страницах не трогаем
 
   /* ---------- звук ---------- */
@@ -248,7 +251,7 @@ const start = startSlugs
     if (!soundOn || !ctx) return;
     const now = ctx.currentTime;
     const out = ctx.createGain();
-    out.gain.value = 0.12;
+    out.gain.value = BELL_VOLUME;
     out.connect(ctx.destination);
     [1, 2.76, 5.4, 8.93].forEach((ratio, i) => {
       const o = ctx.createOscillator();
@@ -276,9 +279,9 @@ const start = startSlugs
     if (withSound) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       // положи свой трек в public/audio/fog-theme.mp3; если файла нет, играть будут только колокола
-      ambient = new Audio('/audio/fog-theme.mp3');
+      ambient = new Audio(MUSIC_SRC);
       ambient.loop = true;
-      ambient.volume = 0.45;
+      ambient.volume = MUSIC_VOLUME;
     }
     setSound(withSound);
     sessionStorage.setItem('fog-entered', '1');
@@ -289,7 +292,7 @@ const start = startSlugs
     b.addEventListener('click', () => enter(b.dataset.sound === 'on'))
   );
   mute?.addEventListener('click', () => {
-    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ambient = new Audio('/audio/fog-theme.mp3'); ambient.loop = true; ambient.volume = 0.45; }
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ambient = new Audio(MUSIC_SRC); ambient.loop = true; ambient.volume = MUSIC_VOLUME; }
     setSound(!soundOn);
   });
 
