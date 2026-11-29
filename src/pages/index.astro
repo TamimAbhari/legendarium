@@ -118,19 +118,20 @@ const start = startSlugs
   .backdrop {
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: 1;
+    pointer-events: none;
     background-size: cover;
     background-position: center;
     opacity: 0;
     transition: opacity 3s ease;
-    filter: brightness(0.7) saturate(0.8);
+    filter: brightness(0.85) saturate(0.85);
   }
   .backdrop.has-art { opacity: 1; }
   .backdrop::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse at 50% 55%, rgba(13, 16, 17, 0.45), rgba(13, 16, 17, 0.9) 95%);
+    background: radial-gradient(ellipse at 50% 55%, rgba(13, 16, 17, 0.25), rgba(13, 16, 17, 0.8) 95%);
   }
 
   /* запасной вариант, если нет WebGL */
@@ -179,6 +180,7 @@ const start = startSlugs
   }
 
   /* главный кадр */
+  .hero, .block { position: relative; z-index: 2; }
   .hero {
     min-height: 86vh;
     display: flex;
@@ -257,9 +259,9 @@ const start = startSlugs
   const gate = document.getElementById('gate');
   const mute = document.getElementById('mute');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MUSIC_SRC = '/audio/fog-theme.m4a'; // файл лежит в public/audio/
-  const MUSIC_VOLUME = 0.2; // 0..1
-  const BELL_VOLUME = 0.01; // громкость колоколов при наведении, 0..1
+  const MUSIC_SRC = '/audio/fog-theme.mp3'; // файл лежит в public/audio/
+  const MUSIC_VOLUME = 0.45; // 0..1
+  const BELL_VOLUME = 0.04; // громкость колоколов при наведении, 0..1
   const ART_SRC = '/art/backdrop.jpg'; // положи арт в public/art/
   const backdrop = document.getElementById('backdrop');
   if (backdrop) {
