@@ -27,7 +27,7 @@ export const scenes = {
     art: null, // сюда: '/art/tower.jpg'
     fog: 0.7,
     music: null,
-    wind: 0.8,
+    wind: 0.3,
     candle: 0,
   },
   // Кабинет (чтение текста): ветер глуше, пламя свечи, другая музыка
@@ -35,8 +35,8 @@ export const scenes = {
     art: null, // сюда: '/art/study.jpg'
     fog: 0.35,
     music: { src: '/audio/study-theme.m4a', volume: 0.15 },
-    wind: 0.3,
-    candle: 0.8,
+    wind: 0.2,
+    candle: 0.2,
   },
   // Служебные страницы (404 и т. п.): только туман
   quiet: {
