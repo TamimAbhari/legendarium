@@ -25,17 +25,17 @@ export const scenes = {
   // Башня (список библиотеки): без музыки, только ветер
   tower: {
     art: null, // сюда: '/art/tower.jpg'
-    fog: 0.7,
+    fog: 0.3,
     music: null,
-    wind: 0.1,
+    wind: 0.01,
     candle: 0,
   },
   // Кабинет (чтение текста): ветер глуше, пламя свечи, другая музыка
   study: {
     art: null, // сюда: '/art/study.jpg'
-    fog: 0.35,
+    fog: 0.05,
     music: { src: '/audio/study-theme.m4a', volume: 0.15 },
-    wind: 0.05,
+    wind: 0.005,
     candle: 0.2,
   },
   // Служебные страницы (404 и т. п.): только туман
