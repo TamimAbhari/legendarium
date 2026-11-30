@@ -49,14 +49,17 @@ const heights = [15, 17, 14, 18, 16, 13, 17];
   </div>
 
   <script>
-    const chips = document.querySelectorAll<HTMLButtonElement>('.chip');
-    const shelves = document.querySelectorAll<HTMLElement>('.shelf');
-    chips.forEach((chip) =>
-      chip.addEventListener('click', () => {
-        const id = chip.dataset.shelf;
-        chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
-        shelves.forEach((s) => (s.hidden = id !== 'all' && s.dataset.shelf !== id));
-      }),
-    );
+    // Привязываем фильтры при каждом показе страницы (переходы идут без перезагрузки)
+    document.addEventListener('astro:page-load', () => {
+      const chips = document.querySelectorAll<HTMLButtonElement>('.chip');
+      const shelves = document.querySelectorAll<HTMLElement>('.shelf');
+      chips.forEach((chip) =>
+        chip.addEventListener('click', () => {
+          const id = chip.dataset.shelf;
+          chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+          shelves.forEach((s) => (s.hidden = id !== 'all' && s.dataset.shelf !== id));
+        }),
+      );
+    });
   </script>
 </Base>

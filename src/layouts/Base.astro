@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import '../styles/atmosphere.css';
 import Atmosphere from '../components/Atmosphere.astro';
+import { ClientRouter } from 'astro:transitions';
 import type { SceneName } from '../data/scenes';
 
 interface Props {
@@ -24,7 +25,7 @@ const inLibrary = path.startsWith('/library/');
 ---
 
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,6 +43,9 @@ const inLibrary = path.startsWith('/library/');
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
+
+    <!-- Переходы без перезагрузки: звук и туман продолжаются между страницами -->
+    <ClientRouter />
 
     <!-- Сайт всегда ночной: тема фиксирована до отрисовки, чтобы страница не мигала. -->
     <script is:inline>

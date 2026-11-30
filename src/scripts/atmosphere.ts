@@ -1,22 +1,32 @@
-// Общий движок атмосферы: туман, арт за туманом, звук места и колокол по клику.
-// Одна копия на страницу: Atmosphere.astro вызывает init(), а страницы могут звать setSound() и bell().
+// Общий движок атмосферы: туман, арт за туманом и звук места.
+// Страницы переключаются без перезагрузки (ClientRouter), поэтому движок живёт между ними:
+// музыка, ветер и свеча плавно перетекают от места к месту, и нажимать «звук» заново не нужно.
 import { scenes, type Scene, type SceneName } from '../data/scenes';
 
 const BELL_VOLUME = 0.01; // громкость колокола при клике, 0..1
-const LEAVE_MS = 450; // сколько звучит колокол и гаснет звук перед переходом
+const FADE = 2.5; // секунд на перетекание звука между местами
 const SOUND_KEY = 'fog-sound'; // 'on' или 'off': выбор посетителя в этой вкладке
 
 const root = document.documentElement;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+interface Track { el: HTMLAudioElement; gain: GainNode }
+
 let scene: Scene = scenes.quiet;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let musicEl: HTMLAudioElement | null = null;
+let windMaster: GainNode | null = null;
+let candleMaster: GainNode | null = null;
+const tracks = new Map<string, Track>();
+let currentTrack: string | null = null;
 let noiseBrown: AudioBuffer | null = null;
 let noiseWhite: AudioBuffer | null = null;
 let enabled = false; // посетитель хочет звук
 let calm = 0; // 0 вверху страницы, 1 когда прокрутили вниз: туман реже, арт темнее
+let fogTarget = 1; // плотность тумана места; текущая плавно подтягивается к ней
+let fogCur = 1;
+let artSrc: string | null = null;
+let started = false;
 
 /* ------------------------------ состояние ------------------------------ */
 
@@ -36,6 +46,14 @@ function updateUI() {
 }
 
 /* -------------------------------- звук --------------------------------- */
+
+function ramp(param: AudioParam, to: number, seconds: number) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(to, now + seconds);
+}
 
 function makeNoises(c: AudioContext) {
   // Коричневый шум для ветра и пламени: 8 секунд с плавным швом, чтобы петля не щёлкала
@@ -69,7 +87,11 @@ function lfo(c: AudioContext, hz: number, depth: number, param: AudioParam) {
   o.start();
 }
 
-function buildWind(c: AudioContext, dest: AudioNode, level: number) {
+/** Ветер звучит всегда, а громкость места задаёт общий регулятор windMaster (0 тишина). */
+function buildWind(c: AudioContext, dest: AudioNode): GainNode {
+  const level = c.createGain();
+  level.gain.value = 0;
+  level.connect(dest);
   const src = c.createBufferSource();
   src.buffer = noiseBrown;
   src.loop = true;
@@ -77,27 +99,28 @@ function buildWind(c: AudioContext, dest: AudioNode, level: number) {
   low.type = 'bandpass'; low.frequency.value = 380; low.Q.value = 0.6;
   const high = c.createBiquadFilter();
   high.type = 'bandpass'; high.frequency.value = 900; high.Q.value = 2.5;
-  const gLow = c.createGain(); gLow.gain.value = 0.35 * level;
-  const gHigh = c.createGain(); gHigh.gain.value = 0.04 * level;
-  src.connect(low).connect(gLow).connect(dest);
-  src.connect(high).connect(gHigh).connect(dest);
+  const gLow = c.createGain(); gLow.gain.value = 0.35;
+  const gHigh = c.createGain(); gHigh.gain.value = 0.04;
+  src.connect(low).connect(gLow).connect(level);
+  src.connect(high).connect(gHigh).connect(level);
   // порывы: медленные колебания высоты и силы
   lfo(c, 0.06, 140, low.frequency);
-  lfo(c, 0.09, 0.12 * level, gLow.gain);
+  lfo(c, 0.09, 0.12, gLow.gain);
   lfo(c, 0.047, 250, high.frequency);
-  lfo(c, 0.07, 0.02 * level, gHigh.gain);
+  lfo(c, 0.07, 0.02, gHigh.gain);
   src.start();
+  return level;
 }
 
-function crackle(c: AudioContext, dest: AudioNode, level: number) {
-  if (!enabled || c.state !== 'running' || !noiseWhite) return;
+function crackle(c: AudioContext, dest: AudioNode) {
+  if (!enabled || c.state !== 'running' || !noiseWhite || scene.candle < 0.01) return;
   const s = c.createBufferSource();
   s.buffer = noiseWhite;
   const hp = c.createBiquadFilter();
   hp.type = 'highpass'; hp.frequency.value = 1800 + Math.random() * 2500;
   const g = c.createGain();
   const t = c.currentTime;
-  const peak = (0.04 + Math.random() * 0.12) * level;
+  const peak = 0.04 + Math.random() * 0.12;
   const dur = 0.01 + Math.random() * 0.05;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + 0.002);
@@ -106,33 +129,40 @@ function crackle(c: AudioContext, dest: AudioNode, level: number) {
   s.start(t, Math.random() * 1.5, dur + 0.02);
 }
 
-function buildCandle(c: AudioContext, dest: AudioNode, level: number) {
-  // тихий гул пламени
+/** Свеча: тихий гул пламени и редкое потрескивание; громкость места задаёт candleMaster. */
+function buildCandle(c: AudioContext, dest: AudioNode): GainNode {
+  const level = c.createGain();
+  level.gain.value = 0;
+  level.connect(dest);
   const hush = c.createBufferSource();
   hush.buffer = noiseBrown;
   hush.loop = true;
   const lp = c.createBiquadFilter();
   lp.type = 'lowpass'; lp.frequency.value = 260;
-  const gh = c.createGain(); gh.gain.value = 0.05 * level;
-  hush.connect(lp).connect(gh).connect(dest);
+  const gh = c.createGain(); gh.gain.value = 0.05;
+  hush.connect(lp).connect(gh).connect(level);
   hush.start(0, 3.3);
-  lfo(c, 0.31, 0.02 * level, gh.gain);
-  // редкое случайное потрескивание
+  lfo(c, 0.31, 0.02, gh.gain);
   const tick = () => {
-    crackle(c, dest, level);
+    crackle(c, level);
     window.setTimeout(tick, 90 + Math.random() * Math.random() * 1400);
   };
   window.setTimeout(tick, 400);
+  return level;
 }
 
-function buildMusic(c: AudioContext, dest: AudioNode) {
-  if (!scene.music) return;
-  musicEl = new Audio(scene.music.src);
-  musicEl.loop = true;
-  musicEl.preload = 'auto';
-  const g = c.createGain();
-  g.gain.value = scene.music.volume;
-  c.createMediaElementSource(musicEl).connect(g).connect(dest);
+function getTrack(src: string): Track {
+  let t = tracks.get(src);
+  if (t) return t;
+  const el = new Audio(src);
+  el.loop = true;
+  el.preload = 'auto';
+  const gain = ctx!.createGain();
+  gain.gain.value = 0;
+  ctx!.createMediaElementSource(el).connect(gain).connect(master!);
+  t = { el, gain };
+  tracks.set(src, t);
+  return t;
 }
 
 function ensureGraph() {
@@ -149,28 +179,42 @@ function ensureGraph() {
   keepGain.gain.value = 0.00005;
   keep.connect(keepGain).connect(master);
   keep.start();
-  if (scene.wind > 0) buildWind(ctx, master, scene.wind);
-  if (scene.candle > 0) buildCandle(ctx, master, scene.candle);
-  buildMusic(ctx, master);
+  windMaster = buildWind(ctx, master);
+  candleMaster = buildCandle(ctx, master);
 }
 
-function rampMaster(to: number, seconds: number) {
-  if (!ctx || !master) return;
-  const now = ctx.currentTime;
-  master.gain.cancelScheduledValues(now);
-  master.gain.setValueAtTime(master.gain.value, now);
-  master.gain.linearRampToValueAtTime(to, now + seconds);
+/** Подтягивает звук к настройкам текущего места: ветер, свеча и музыка перетекают плавно. */
+function applyScene() {
+  if (!ctx || !master || !windMaster || !candleMaster) return;
+  ramp(windMaster.gain, scene.wind, FADE);
+  ramp(candleMaster.gain, scene.candle, FADE);
+
+  const want = scene.music?.src ?? null;
+  if (currentTrack && currentTrack !== want) {
+    const oldSrc = currentTrack;
+    const old = tracks.get(oldSrc);
+    if (old) {
+      ramp(old.gain.gain, 0, FADE);
+      window.setTimeout(() => { if (currentTrack !== oldSrc) old.el.pause(); }, FADE * 1000 + 100);
+    }
+  }
+  currentTrack = want;
+  if (want && scene.music) {
+    const t = getTrack(want);
+    ramp(t.gain.gain, scene.music.volume, FADE);
+    if (enabled) t.el.play().catch(() => {}); // если браузер не пускает без касания, сыграет после него
+  }
 }
 
 function applyAudioState() {
-  if (!ctx) return;
+  if (!ctx || !master) return;
   if (enabled) {
     ctx.resume().catch(() => {});
-    musicEl?.play().catch(() => {}); // если браузер не пускает без клика, сыграет после первого касания
-    rampMaster(1, 1.5);
+    applyScene();
+    ramp(master.gain, 1, 1.5);
   } else {
-    rampMaster(0, 0.4);
-    window.setTimeout(() => { if (!enabled) musicEl?.pause(); }, 450);
+    ramp(master.gain, 0, 0.4);
+    window.setTimeout(() => { if (!enabled) tracks.forEach((t) => t.el.pause()); }, 450);
   }
 }
 
@@ -182,7 +226,7 @@ function setSound(on: boolean) {
   updateUI();
 }
 
-/** Колокол: звучит только по клику. Идёт мимо общей громкости, чтобы не гаснуть при переходе. */
+/** Колокол идёт мимо общей громкости и продолжает звенеть, пока открывается новая страница. */
 function bell(freq: number) {
   if (!enabled || !ctx || ctx.state !== 'running') return;
   const now = ctx.currentTime;
@@ -203,39 +247,9 @@ function bell(freq: number) {
   });
 }
 
-/** Уходим на другую страницу: звенит колокол, звук и экран гаснут, потом переход. */
-function leave(href: string) {
-  root.classList.add('leaving');
-  rampMaster(0, LEAVE_MS / 1000);
-  window.setTimeout(() => { location.href = href; }, reduce ? 250 : LEAVE_MS);
-}
-
-function bindBells() {
-  document.querySelectorAll<HTMLElement>('[data-bell]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if (!enabled || !ctx || ctx.state !== 'running') return; // без звука просто переходим
-      bell(Number(el.dataset.bell));
-      const a = el.closest('a') as HTMLAnchorElement | null;
-      const modified = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e as MouseEvent).button !== 0;
-      if (a && a.href && a.target !== '_blank' && !modified && new URL(a.href).origin === location.origin) {
-        e.preventDefault();
-        leave(a.href);
-      }
-    });
-  });
-}
-
-function bindMute() {
-  document.getElementById('mute')?.addEventListener('click', () => setSound(!enabled));
-}
-
-/** Если страница открылась без клика, браузер молчит: включим звук при первом касании. */
+/** Если страница открылась «с нуля» без клика, браузер молчит: включим звук при первом касании. */
 function armUnlock() {
-  const unlock = () => {
-    if (!enabled) return;
-    ctx?.resume().catch(() => {});
-    musicEl?.play().catch(() => {});
-  };
+  const unlock = () => { if (enabled) applyAudioState(); };
   (['pointerdown', 'keydown', 'touchend'] as const).forEach((ev) =>
     window.addEventListener(ev, unlock, { once: true, passive: true })
   );
@@ -243,11 +257,21 @@ function armUnlock() {
 
 /* ------------------------------ арт и туман ----------------------------- */
 
-function loadArt(src: string | null) {
+function setArt(src: string | null) {
   const el = document.getElementById('backdrop');
-  if (!el || !src) return;
+  if (!el || artSrc === src) return;
+  artSrc = src;
+  const delay = el.classList.contains('has-art') ? 1200 : 0; // старый арт сначала гаснет
+  el.classList.remove('has-art');
+  if (!src) return;
   const img = new Image();
-  img.onload = () => { el.style.backgroundImage = `url(${src})`; el.classList.add('has-art'); };
+  img.onload = () => {
+    window.setTimeout(() => {
+      if (artSrc !== src) return;
+      el.style.backgroundImage = `url(${src})`;
+      el.classList.add('has-art');
+    }, delay);
+  };
   img.src = src;
 }
 
@@ -368,9 +392,10 @@ function startFog() {
     if (!touched) target = { x: innerWidth * (0.5 + 0.18 * Math.sin(t * 0.15)), y: innerHeight * (0.55 + 0.1 * Math.cos(t * 0.11)) };
     cur.x += (target.x - cur.x) * 0.06;
     cur.y += (target.y - cur.y) * 0.06;
+    fogCur += (fogTarget - fogCur) * 0.03; // при смене места туман плавно густеет или редеет
     gl.uniform2f(uR, canvas.width, canvas.height);
     gl.uniform1f(uT, t);
-    gl.uniform1f(uK, scene.fog * (1.0 - 0.5 * calm));
+    gl.uniform1f(uK, fogCur * (1.0 - 0.5 * calm));
     gl.uniform2f(uM, cur.x * scale, (innerHeight - cur.y) * scale);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     requestAnimationFrame(frame);
@@ -378,33 +403,61 @@ function startFog() {
   requestAnimationFrame(frame);
 }
 
-/* --------------------------------- старт -------------------------------- */
+/* ----------------------------- смена страниц ---------------------------- */
 
-function init() {
+/** Срабатывает при первой загрузке и после каждого перехода: читаем место новой страницы. */
+function onPageLoad() {
   const el = document.getElementById('atmosphere');
   const name = (el?.dataset.scene ?? 'quiet') as SceneName;
   scene = scenes[name] ?? scenes.quiet;
-
+  fogTarget = scene.fog;
   onScroll();
+  setArt(scene.art);
+  updateUI();
+  if (enabled && ctx) applyScene();
+}
+
+/** Astro при переходе сбрасывает атрибуты <html>, поэтому нужные классы переносим вручную. */
+function onBeforeSwap(e: Event) {
+  const next = (e as any).newDocument?.documentElement as HTMLElement | undefined;
+  if (!next) return;
+  ['entered', 'no-gl'].forEach((c) => { if (root.classList.contains(c)) next.classList.add(c); });
+}
+
+function onClick(e: MouseEvent) {
+  const target = e.target as Element | null;
+  // колокол: звенит по клику на любой ссылке или кнопке с data-bell
+  const el = target?.closest<HTMLElement>('[data-bell]');
+  if (el && enabled && ctx && ctx.state === 'running') bell(Number(el.dataset.bell));
+  // кнопка звука: общая для всех страниц
+  if (target?.closest('#mute')) setSound(!enabled);
+}
+
+/* --------------------------------- старт -------------------------------- */
+
+function init() {
+  if (started) return; // скрипт один на все страницы сессии
+  started = true;
+
   addEventListener('scroll', onScroll, { passive: true });
-  loadArt(scene.art);
   startFog();
-  bindBells();
-  bindMute();
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('astro:before-swap', onBeforeSwap);
+  document.addEventListener('astro:page-load', onPageLoad);
 
   enabled = getPref();
-  updateUI();
+  onPageLoad();
+  fogCur = fogTarget;
   if (enabled) { setSound(true); armUnlock(); }
 
   // фоновая вкладка молчит
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) { ctx.suspend().catch(() => {}); musicEl?.pause(); }
-    else if (enabled) { ctx.resume().catch(() => {}); musicEl?.play().catch(() => {}); }
+    if (document.hidden) { ctx.suspend().catch(() => {}); tracks.forEach((t) => t.el.pause()); }
+    else if (enabled) applyAudioState();
   });
-  // вернулись кнопкой «назад»: убираем затемнение перехода и возвращаем звук
   addEventListener('pageshow', (e) => {
-    if ((e as PageTransitionEvent).persisted) { root.classList.remove('leaving'); applyAudioState(); }
+    if ((e as PageTransitionEvent).persisted) applyAudioState();
   });
 }
 

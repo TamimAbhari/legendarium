@@ -146,12 +146,23 @@ import Base from '../layouts/Base.astro';
 <script>
   import { atmosphere } from '../scripts/atmosphere';
 
-  const gate = document.getElementById('gate');
-  document.getElementById('enter')?.addEventListener('click', () => {
-    atmosphere.setSound(true);
-    atmosphere.bell(196);
-    gate?.classList.add('open');
-    try { sessionStorage.setItem('fog-entered', '1'); } catch { /* приватный режим */ }
-  });
-  try { if (sessionStorage.getItem('fog-entered')) gate?.classList.add('open'); } catch { /* приватный режим */ }
+  // Срабатывает при каждом показе главной: и при загрузке, и при возврате по ссылке без перезагрузки
+  function initGate() {
+    const gate = document.getElementById('gate');
+    if (!gate) return;
+    let entered = false;
+    try { entered = !!sessionStorage.getItem('fog-entered'); } catch { /* приватный режим */ }
+    if (entered || atmosphere.isOn()) {
+      document.documentElement.classList.add('entered'); // порог не нужен: посетитель уже внутри
+      gate.classList.add('open');
+      return;
+    }
+    document.getElementById('enter')?.addEventListener('click', () => {
+      atmosphere.setSound(true);
+      atmosphere.bell(196);
+      gate.classList.add('open');
+      try { sessionStorage.setItem('fog-entered', '1'); } catch { /* приватный режим */ }
+    }, { once: true });
+  }
+  document.addEventListener('astro:page-load', initGate);
 </script>
