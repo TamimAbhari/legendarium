@@ -7,18 +7,25 @@ import Base from '../layouts/Base.astro';
   <div class="gate" id="gate" role="dialog" aria-label="Вход на сайт">
     <p class="gate-line">Добро пожаловать в легендариум.</p>
     <div class="gate-actions">
-      <button type="button" data-sound="on">Войти со звуком</button>
-      <button type="button" data-sound="off">Войти без звука</button>
+      <button type="button" id="enter">Войти</button>
     </div>
   </div>
 
   <div class="backdrop" id="backdrop" aria-hidden="true"></div>
   <canvas id="fog" aria-hidden="true"></canvas>
-  <button type="button" class="mute" id="mute" hidden>Звук включён</button>
+  <button type="button" class="mute" id="mute" aria-pressed="false" aria-label="Звук" hidden>
+    <svg class="mute-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+      <line class="slash" x1="3" y1="3" x2="21" y2="21"></line>
+    </svg>
+    <span class="mute-label">Тишина</span>
+  </button>
 
   <section class="hero">
     <p class="scene">
-      <span class="l" style="--d:0.4s">Не знал он, на что обрекает мир, а мир не знал, на что был обречен в тот роковой день</span>
+      <span class="l" style="--d:0.4s">Не знал он, на что обрекает мир,</span>
+      <span class="l" style="--d:0.9s">А мир не знал, на что был обречен в тот роковой день</span>
       <span class="l" style="--d:1.6s">Но когда перед тобой сама смерть, есть ли у тебя иной выход?</span>
     </p>
     <div class="hero-actions l" style="--d:3.2s">
@@ -130,24 +137,47 @@ import Base from '../layouts/Base.astro';
   .gate.open { opacity: 0; visibility: hidden; pointer-events: none; }
   .gate-line { font-size: clamp(1.3rem, 4vw, 1.9rem); letter-spacing: 0.01em; margin: 0; }
   .gate-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
-  .gate button, .mute {
+  .gate button {
     font: inherit;
+    font-size: 1.05rem;
+    letter-spacing: 0.12em;
     color: var(--ash);
-    background: transparent;
-    border: 1px solid var(--mist);
-    padding: 0.7rem 1.3rem;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--mist);
+    padding: 0.4rem 0.2rem;
     cursor: pointer;
+    transition: color 0.4s, border-color 0.4s, letter-spacing 0.6s;
   }
-  .gate button:hover, .mute:hover { border-color: var(--manisat); color: var(--manisat); }
+  .gate button:hover { color: var(--manisat); border-color: var(--manisat); letter-spacing: 0.18em; }
+
+  /* кнопка звука: тихий колокол в углу, а не рамка */
   .mute {
     position: fixed;
-    left: 1rem;
-    bottom: 1rem;
+    left: 1.2rem;
+    bottom: 1.1rem;
     z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font: inherit;
     font-size: 0.85rem;
-    padding: 0.4rem 0.8rem;
-    background: rgba(13, 16, 17, 0.7);
+    letter-spacing: 0.08em;
+    color: var(--mist);
+    background: none;
+    border: 0;
+    padding: 0.4rem 0.2rem;
+    cursor: pointer;
+    text-shadow: 0 0 10px rgba(13, 16, 17, 0.9);
+    transition: color 0.4s;
   }
+  .mute[hidden] { display: none; }
+  .mute:hover { color: var(--manisat); }
+  .mute-icon { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .mute-icon .slash { opacity: 0; transition: opacity 0.3s; }
+  .mute[aria-pressed='false'] .mute-icon .slash { opacity: 1; }
+  .mute[aria-pressed='true'] .mute-icon { transform-origin: 50% 10%; animation: toll 6s ease-in-out infinite; }
+  @keyframes toll { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(9deg); } 97% { transform: rotate(-6deg); } }
 
   /* главный кадр */
   .hero, .block { position: relative; z-index: 2; }
@@ -208,6 +238,7 @@ import Base from '../layouts/Base.astro';
   @media (prefers-reduced-motion: reduce) {
     .l { animation: none; opacity: 1; filter: none; }
     .gate { transition: none; }
+    .mute-icon { animation: none !important; }
   }
 </style>
 
@@ -261,9 +292,16 @@ import Base from '../layouts/Base.astro';
     });
   }
 
+  function setMuteUI(on) {
+    if (!mute) return;
+    mute.setAttribute('aria-pressed', String(on));
+    const label = mute.querySelector('.mute-label');
+    if (label) label.textContent = on ? 'Звук' : 'Тишина';
+  }
+
   function setSound(on) {
     soundOn = on;
-    if (mute) mute.textContent = on ? 'Звук включён' : 'Звук выключен';
+    setMuteUI(on);
     if (ambient) { on ? ambient.play().catch(() => {}) : ambient.pause(); }
     sessionStorage.setItem('fog-sound', on ? 'on' : 'off');
   }
@@ -273,7 +311,7 @@ import Base from '../layouts/Base.astro';
     mute?.removeAttribute('hidden');
     if (withSound) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      // положи свой трек в public/audio/fog-theme.mp3; если файла нет, играть будут только колокола
+      // трек берётся из MUSIC_SRC; если файла нет, играть будут только колокола
       ambient = new Audio(MUSIC_SRC);
       ambient.loop = true;
       ambient.volume = MUSIC_VOLUME;
@@ -283,9 +321,7 @@ import Base from '../layouts/Base.astro';
     if (withSound) bell(196);
   }
 
-  gate?.querySelectorAll('button').forEach((b) =>
-    b.addEventListener('click', () => enter(b.dataset.sound === 'on'))
-  );
+  document.getElementById('enter')?.addEventListener('click', () => enter(true));
   mute?.addEventListener('click', () => {
     if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ambient = new Audio(MUSIC_SRC); ambient.loop = true; ambient.volume = MUSIC_VOLUME; }
     setSound(!soundOn);
@@ -295,7 +331,7 @@ import Base from '../layouts/Base.astro';
   if (sessionStorage.getItem('fog-entered')) {
     gate?.classList.add('open');
     mute?.removeAttribute('hidden');
-    if (mute) mute.textContent = 'Звук выключен';
+    setMuteUI(false);
   }
 
   document.querySelectorAll('[data-bell]').forEach((el) => {
