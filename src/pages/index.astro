@@ -3,6 +3,11 @@ import Base from '../layouts/Base.astro';
 ---
 
 <Base>
+  <!-- Выполняется до отрисовки порога: если посетитель уже входил, порог не показываем вовсе -->
+  <script is:inline>
+    try { if (sessionStorage.getItem('fog-entered')) document.documentElement.classList.add('entered'); } catch (e) {}
+  </script>
+
   <!-- Порог: нужен, потому что браузеры не разрешают звук без клика -->
   <div class="gate" id="gate" role="dialog" aria-label="Вход на сайт">
     <p class="gate-line">Добро пожаловать в легендариум.</p>
@@ -78,6 +83,8 @@ import Base from '../layouts/Base.astro';
   body .site-nav a, body .site-nav .nav-button { color: var(--mist); text-decoration: none; background: none; border: 0; padding: 0; }
   body .site-nav a:hover, body .wordmark:hover { color: var(--manisat); }
   body .theme-toggle { display: none; }
+  html.entered .gate { display: none; }
+  html.entered .mute { display: inline-flex; }
   body .site-footer { position: relative; z-index: 7; text-align: center; color: var(--mist); font-size: 0.85rem; padding: 2rem 1rem; background: transparent; border: 0; }
 </style>
 
@@ -272,8 +279,25 @@ import Base from '../layouts/Base.astro';
   let soundOn = false;
   let ambient = null;
 
+  function initAudio() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC({ latencyHint: 'interactive' });
+    // почти неслышный «пилот-сигнал»: не даёт аудиоустройству заснуть, чтобы звон не опаздывал
+    const keep = ctx.createOscillator();
+    const keepGain = ctx.createGain();
+    keepGain.gain.value = 0.00005;
+    keep.connect(keepGain).connect(ctx.destination);
+    keep.start();
+    // трек берётся из MUSIC_SRC; если файла нет, играть будут только колокола
+    ambient = new Audio(MUSIC_SRC);
+    ambient.loop = true;
+    ambient.volume = MUSIC_VOLUME;
+  }
+
   function bell(freq) {
     if (!soundOn || !ctx) return;
+    if (ctx.state !== 'running') ctx.resume();
     const now = ctx.currentTime;
     const out = ctx.createGain();
     out.gain.value = BELL_VOLUME;
@@ -283,7 +307,8 @@ import Base from '../layouts/Base.astro';
       const g = ctx.createGain();
       o.type = 'sine';
       o.frequency.value = freq * ratio;
-      g.gain.setValueAtTime(1 / (i + 1), now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(1 / (i + 1), now + 0.005); // мгновенная, но без щелчка
       g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6 / (i + 1));
       o.connect(g).connect(out);
       o.start(now);
@@ -308,13 +333,7 @@ import Base from '../layouts/Base.astro';
   function enter(withSound) {
     gate?.classList.add('open');
     mute?.removeAttribute('hidden');
-    if (withSound) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      // трек берётся из MUSIC_SRC; если файла нет, играть будут только колокола
-      ambient = new Audio(MUSIC_SRC);
-      ambient.loop = true;
-      ambient.volume = MUSIC_VOLUME;
-    }
+    if (withSound) initAudio();
     setSound(withSound);
     sessionStorage.setItem('fog-entered', '1');
     if (withSound) bell(196);
@@ -322,7 +341,8 @@ import Base from '../layouts/Base.astro';
 
   document.getElementById('enter')?.addEventListener('click', () => enter(true));
   mute?.addEventListener('click', () => {
-    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ambient = new Audio(MUSIC_SRC); ambient.loop = true; ambient.volume = MUSIC_VOLUME; }
+    initAudio();
+    if (ctx.state === 'suspended') ctx.resume();
     setSound(!soundOn);
   });
 
@@ -335,7 +355,7 @@ import Base from '../layouts/Base.astro';
 
   document.querySelectorAll('[data-bell]').forEach((el) => {
     const f = Number(el.getAttribute('data-bell'));
-    el.addEventListener('mouseenter', () => bell(f));
+    el.addEventListener('pointerenter', () => bell(f));
     el.addEventListener('focus', () => bell(f));
   });
 
