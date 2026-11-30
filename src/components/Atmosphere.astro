@@ -1,0 +1,27 @@
+---
+// Общий слой атмосферы: арт за туманом, живой туман, кнопка звука и звук места.
+// Подключается в Base.astro, поэтому есть на каждой странице.
+import type { SceneName } from '../data/scenes';
+
+interface Props {
+  scene?: SceneName;
+}
+const { scene = 'quiet' } = Astro.props;
+---
+
+<div id="atmosphere" data-scene={scene} hidden></div>
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+<canvas id="fog" aria-hidden="true"></canvas>
+<button type="button" class="mute" id="mute" aria-pressed="false" aria-label="Звук">
+  <svg class="mute-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+    <line class="slash" x1="3" y1="3" x2="21" y2="21"></line>
+  </svg>
+  <span class="mute-label">Тишина</span>
+</button>
+
+<script>
+  import { atmosphere } from '../scripts/atmosphere';
+  atmosphere.init();
+</script>

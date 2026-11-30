@@ -13,7 +13,7 @@ const { Content } = await render(book);
 const shelf = shelves.find((s) => s.id === book.data.shelf);
 ---
 
-<Base title={book.data.title} description={book.data.summary}>
+<Base scene="study" title={book.data.title} description={book.data.summary}>
   <article>
     <header class="article-head">
       <p class="category"><a href="/library/">Библиотека</a>{shelf && <> / {shelf.title}</>}</p>

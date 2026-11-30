@@ -1,0 +1,149 @@
+/* ==========================================================================
+   ЕДИНЫЙ СТИЛЬ САЙТА: ночь, туман, один тёплый акцент.
+   Подключается после global.css и переопределяет тёмную тему.
+   ========================================================================== */
+
+:root {
+  --night: #0d1011;
+  --ash: #d6d9d3;
+  --mist: #8d9a96;
+  --manisat: #d9b84a;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0d1011;
+  --bg-subtle: #121618;
+  --surface: #141a1c;
+  --surface-alt: #1a2124;
+  --ink: #e4e6e0;
+  --ink-secondary: #c3c8c1;
+  --muted: #8d9a96;
+  --rule: rgba(141, 154, 150, 0.28);
+  --rule-subtle: rgba(141, 154, 150, 0.16);
+  --rule-ornament: rgba(141, 154, 150, 0.4);
+  --accent: #d9b84a;
+  --accent-hover: #ecd072;
+  --accent-light: rgba(217, 184, 74, 0.12);
+  --accent-ink: #0d1011;
+  --redlink: #d97864;
+}
+
+/* ---------- слои: фон страницы < арт < содержимое < туман < шапка, звук, порог ---------- */
+
+main { position: relative; z-index: 2; }
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 3s ease;
+  filter: brightness(calc(0.9 - 0.35 * var(--calm, 0))) saturate(0.9);
+}
+.backdrop.has-art { opacity: 1; }
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgba(13, 16, 17, 0.5), rgba(13, 16, 17, 0.8) 95%);
+}
+
+#fog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+.no-gl #fog { display: none; }
+.no-gl body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 120%, rgba(150, 165, 160, 0.22), transparent 60%);
+}
+
+/* ---------- шапка и подвал: тихие, без рамок ---------- */
+
+.site-header {
+  position: relative;
+  z-index: 7;
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.site-nav a { color: var(--mist); }
+.site-nav a:hover,
+.site-nav a[aria-current='page'] { color: var(--manisat); }
+.site-nav .nav-button {
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  padding: 0.35rem 0 !important;
+  color: var(--mist) !important;
+}
+.site-nav .nav-button:hover,
+.site-nav .nav-button[aria-current='page'] {
+  background: none !important;
+  color: var(--manisat) !important;
+}
+.site-footer {
+  position: relative;
+  z-index: 7;
+  background: transparent;
+  border-top: 0;
+  color: var(--mist);
+  text-align: center;
+}
+
+/* текст поверх тумана читается лучше с мягкой тенью */
+.page-title, .article-head, .prose, .lib-lead, .page-lead, .shelf-desc {
+  text-shadow: 0 0 14px rgba(13, 16, 17, 0.9);
+}
+
+/* ---------- кнопка звука: тихий колокол в углу ---------- */
+
+.mute {
+  position: fixed;
+  left: 1.2rem;
+  bottom: 1.1rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: var(--mist);
+  background: none;
+  border: 0;
+  padding: 0.4rem 0.2rem;
+  cursor: pointer;
+  text-shadow: 0 0 10px rgba(13, 16, 17, 0.9);
+  transition: color 0.4s;
+}
+.mute:hover { color: var(--manisat); }
+.mute-icon { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mute-icon .slash { opacity: 0; transition: opacity 0.3s; }
+.mute[aria-pressed='false'] .mute-icon .slash { opacity: 1; }
+.mute[aria-pressed='true'] .mute-icon { transform-origin: 50% 10%; animation: toll 6s ease-in-out infinite; }
+@keyframes toll { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(9deg); } 97% { transform: rotate(-6deg); } }
+
+/* ---------- переходы между местами: выход в темноту, появление из неё ---------- */
+
+body { animation: arrive 0.9s ease both; }
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+html.leaving body { opacity: 0; transition: opacity 0.45s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  body { animation: none; }
+  html.leaving body { transition: none; }
+  .mute-icon { animation: none !important; }
+}
