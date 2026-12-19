@@ -128,13 +128,17 @@ import Base from '../layouts/Base.astro';
     display: block;
     margin: 2.5rem auto 0;
     max-width: 36rem;
-    border: 1px solid rgba(141, 154, 150, 0.35);
-    background: rgba(13, 16, 17, 0.45);
-    transition: border-color 0.4s, background 0.4s;
   }
-  .map-preview img { display: block; width: 100%; height: auto; opacity: 0.85; transition: opacity 0.4s; }
-  .map-preview:hover { border-color: var(--manisat); background: rgba(13, 16, 17, 0.6); }
-  .map-preview:hover img { opacity: 1; }
+  /* без рамки: сама карта светится мягко, как мел в тумане */
+  .map-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    opacity: 0.8;
+    filter: drop-shadow(0 0 6px rgba(214, 217, 211, 0.18));
+    transition: opacity 0.5s, filter 0.5s;
+  }
+  .map-preview:hover img { opacity: 1; filter: drop-shadow(0 0 10px rgba(217, 184, 74, 0.45)); }
   @media (max-width: 760px) {
     .split { grid-template-columns: 1fr; }
     .block { padding: 3.5rem 1.25rem; }
