@@ -42,9 +42,11 @@ import Base from '../layouts/Base.astro';
       <h2 id="map-title">Карта</h2>
       <div>
         <p class="lead">Нажми на название места, и тебе расскажут, что это и какую роль оно сыграло.</p>
-        <a class="quiet" href="/map/" data-bell="233">Открыть карту</a>
       </div>
     </div>
+    <a class="map-preview" href="/map/" data-bell="233" aria-label="Открыть карту">
+      <img src="/map/legendarium.webp" alt="Карта мира" width="3100" height="2185" loading="lazy" />
+    </a>
   </section>
 </Base>
 
@@ -122,16 +124,17 @@ import Base from '../layouts/Base.astro';
   .block h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(2rem, 3.6vw, 2.8rem); margin: 0; color: #f6f7f2; text-shadow: 0 0 14px rgba(13, 16, 17, 0.9); }
   .lead { font-size: 1.15rem; line-height: 1.75; color: #eceee8; margin: 0 0 1.5rem; max-width: 38rem; text-shadow: 0 0 12px rgba(13, 16, 17, 0.95); }
   .block .quiet { text-shadow: 0 0 12px rgba(13, 16, 17, 0.95); }
-  .map-frame {
-    margin-top: 2.5rem;
-    aspect-ratio: 16 / 9;
-    display: grid;
-    place-content: center;
-    text-align: center;
-    color: var(--mist);
+  .map-preview {
+    display: block;
+    margin: 2.5rem auto 0;
+    max-width: 36rem;
     border: 1px solid rgba(141, 154, 150, 0.35);
     background: rgba(13, 16, 17, 0.45);
+    transition: border-color 0.4s, background 0.4s;
   }
+  .map-preview img { display: block; width: 100%; height: auto; opacity: 0.85; transition: opacity 0.4s; }
+  .map-preview:hover { border-color: var(--manisat); background: rgba(13, 16, 17, 0.6); }
+  .map-preview:hover img { opacity: 1; }
   @media (max-width: 760px) {
     .split { grid-template-columns: 1fr; }
     .block { padding: 3.5rem 1.25rem; }

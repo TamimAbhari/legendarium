@@ -18,7 +18,7 @@ const places = (await getCollection('places')).map((p) => ({
 
 <Base scene="map" title="Карта" description="Карта мира: нажми на название места, и тебе расскажут, что это и какую роль оно сыграло.">
   <div class="map-stage">
-    <div id="map" aria-label="Карта мира"></div>
+    <div id="map-canvas" aria-label="Карта мира"></div>
 
     <aside id="panel" class="panel" hidden aria-live="polite">
       <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть">×</button>
@@ -41,14 +41,17 @@ const places = (await getCollection('places')).map((p) => ({
 </Base>
 
 <style is:global>
+  /* Страница карты занимает ровно экран: шапка всегда на виду, прокрутки нет */
+  body:has(.map-stage) { overflow: hidden; }
+  body:has(.map-stage) .site-footer { display: none; }
   .map-stage {
-    position: relative;
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    height: calc(100vh - 8.5rem);
-    min-height: 28rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: var(--map-top, 4.5rem);
   }
-  #map {
+  #map-canvas {
     position: absolute;
     inset: 0;
     background: transparent;
@@ -136,7 +139,6 @@ const places = (await getCollection('places')).map((p) => ({
   .edit-box textarea { width: 100%; font: 0.78rem/1.4 monospace; background: #0a0d0e; color: var(--ash); border: 1px solid var(--rule); }
 
   @media (max-width: 760px) {
-    .map-stage { height: calc(100vh - 7rem); }
     .panel { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 55%; padding-bottom: 3.5rem; border-width: 1px 0 0; }
     .place-label.rank-1 button { font-size: 1rem; }
     .place-label.rank-2 button { font-size: 0.9rem; }
@@ -165,9 +167,10 @@ const places = (await getCollection('places')).map((p) => ({
   const ll = (x: number, y: number): L.LatLngTuple => [H - y, x];
 
   function init() {
-    const el = document.getElementById('map');
+    const el = document.getElementById('map-canvas');
     if (!el) return;
     map?.remove();
+    placeStage();
 
     const data = document.getElementById('places-data');
     const places: Place[] = data ? JSON.parse(data.textContent || '[]') : [];
@@ -250,6 +253,7 @@ const places = (await getCollection('places')).map((p) => ({
     document.getElementById('panel-close')!.onclick = hide;
     map.on('click', () => { if (!editing) hide(); });
     document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
 
     if (editing) {
       el.classList.add('editing');
@@ -298,13 +302,23 @@ const places = (await getCollection('places')).map((p) => ({
     }, { passive: false });
   }
 
+  // верх карты совпадает с низом шапки, какой бы высоты она ни была
+  function placeStage() {
+    const header = document.querySelector('.site-header');
+    const stage = document.querySelector<HTMLElement>('.map-stage');
+    if (header && stage) stage.style.setProperty('--map-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
+  }
+
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') (document.getElementById('panel-close') as HTMLElement | null)?.click();
   }
 
+  function onResize() { placeStage(); map?.invalidateSize(); }
+
   document.addEventListener('astro:page-load', init);
   document.addEventListener('astro:before-swap', () => {
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     map?.remove();
     map = null;
   });
