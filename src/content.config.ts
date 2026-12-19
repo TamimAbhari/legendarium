@@ -16,4 +16,22 @@ const library = defineCollection({
   }),
 });
 
-export const collections = { library };
+// Карта: места, на которые можно нажать. Координаты x, y в пикселях контурной карты (1938 × 1366),
+// отсчёт от левого верхнего угла. Проще всего менять их на странице /map/?edit
+const places = defineCollection({
+  loader: glob({ base: './src/content/places', pattern: '**/*.md' }),
+  schema: z.object({
+    title: z.string(),
+    kind: z.enum(['region', 'mountains', 'city', 'sea']),
+    x: z.number(),
+    y: z.number(),
+    /** Размер надписи: 1 крупная, 2 средняя, 3 мелкая (мелкие видны при приближении). */
+    rank: z.number().min(1).max(3).default(2),
+    /** Что это. */
+    what: z.string(),
+    /** Какую роль сыграло. */
+    role: z.string(),
+  }),
+});
+
+export const collections = { library, places };

@@ -9,7 +9,7 @@ interface Props {
   title?: string;
   description?: string;
   noindex?: boolean;
-  /** Сцена задаёт фон, туман и звук места: home, tower, study или quiet. */
+  /** Сцена задаёт фон, туман и звук места: home, tower, study, map или quiet. */
   scene?: SceneName;
 }
 
@@ -64,6 +64,7 @@ const inLibrary = path.startsWith('/library/');
         <a class="wordmark" href="/" data-bell="175">Legendarium</a>
         <nav class="site-nav" aria-label="Основная навигация">
           <a class="nav-button" href="/library/" data-bell="262" aria-current={inLibrary ? 'page' : undefined}>Библиотека</a>
+          <a class="nav-button" href="/map/" data-bell="233" aria-current={path.startsWith('/map/') ? 'page' : undefined}>Карта</a>
         </nav>
       </div>
     </header>

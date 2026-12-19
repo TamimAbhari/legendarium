@@ -1,0 +1,311 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+
+const kinds = { region: 'Земля', mountains: 'Горы', city: 'Город', sea: 'Море' } as const;
+const places = (await getCollection('places')).map((p) => ({
+  id: p.id,
+  title: p.data.title,
+  kind: p.data.kind,
+  kindLabel: kinds[p.data.kind],
+  x: p.data.x,
+  y: p.data.y,
+  rank: p.data.rank,
+  what: p.data.what,
+  role: p.data.role,
+}));
+---
+
+<Base scene="map" title="Карта" description="Карта мира: нажми на название места, и тебе расскажут, что это и какую роль оно сыграло.">
+  <div class="map-stage">
+    <div id="map" aria-label="Карта мира"></div>
+
+    <aside id="panel" class="panel" hidden aria-live="polite">
+      <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть">×</button>
+      <p class="panel-kind" id="panel-kind"></p>
+      <h2 class="panel-title" id="panel-title"></h2>
+      <p class="panel-what" id="panel-what"></p>
+      <h3 class="panel-sub">Какую роль сыграло</h3>
+      <p class="panel-role" id="panel-role"></p>
+    </aside>
+
+    <p class="map-hint" id="map-hint">Нажми на название места</p>
+
+    <div class="edit-box" id="edit-box" hidden>
+      <p>Режим разметки: перетаскивай надписи. Готовые координаты ниже, пришли их мне или вставь в файлы мест.</p>
+      <textarea id="edit-out" rows="8" readonly></textarea>
+    </div>
+  </div>
+
+  <script type="application/json" id="places-data" set:html={JSON.stringify(places)} />
+</Base>
+
+<style is:global>
+  .map-stage {
+    position: relative;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    height: calc(100vh - 8.5rem);
+    min-height: 28rem;
+  }
+  #map {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    outline: 0;
+    font-family: inherit;
+  }
+  .leaflet-container { background: transparent; }
+
+  /* надписи на карте */
+  .place-label {
+    background: none;
+    border: 0;
+    width: auto !important;
+    height: auto !important;
+  }
+  .place-label button {
+    font: inherit;
+    font-family: var(--font-display);
+    color: #f1f2ec;
+    background: none;
+    border: 0;
+    padding: 0.1em 0.3em;
+    cursor: pointer;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    text-shadow: 0 0 8px rgba(13, 16, 17, 1), 0 0 16px rgba(13, 16, 17, 0.95);
+    letter-spacing: 0.04em;
+    transition: color 0.3s;
+  }
+  .place-label button:hover, .place-label.active button { color: var(--manisat); }
+  .place-label.rank-1 button { font-size: 1.3rem; }
+  .place-label.rank-2 button { font-size: 1.1rem; }
+  .place-label.rank-3 button { font-size: 0.95rem; color: var(--ash); }
+  .place-label.kind-city button { font-style: italic; }
+  .place-label.kind-sea button { color: var(--mist); letter-spacing: 0.35em; font-style: italic; }
+  .place-label.kind-mountains button { letter-spacing: 0.12em; }
+  .leaflet-container:not(.zoomed) .place-label.rank-3 { opacity: 0; pointer-events: none; }
+  .place-label { transition: opacity 0.4s; }
+  .editing .place-label button { outline: 1px dashed rgba(217, 184, 74, 0.6); cursor: grab; }
+
+  /* справка */
+  .panel {
+    position: absolute;
+    z-index: 800;
+    top: 1rem;
+    right: 1.25rem;
+    width: min(24rem, calc(100% - 2.5rem));
+    max-height: calc(100% - 2rem);
+    overflow-y: auto;
+    padding: 1.5rem 1.5rem 1.7rem;
+    background: rgba(13, 16, 17, 0.9);
+    border: 1px solid rgba(141, 154, 150, 0.35);
+    color: #eceee8;
+    animation: panel-in 0.5s ease both;
+  }
+  .panel[hidden] { display: none; }
+  @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } }
+  .panel-close {
+    position: absolute; top: 0.4rem; right: 0.7rem;
+    font-size: 1.6rem; line-height: 1; color: var(--mist);
+    background: none; border: 0; cursor: pointer;
+  }
+  .panel-close:hover { color: var(--manisat); }
+  .panel-kind { margin: 0 0 0.3rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mist); }
+  .panel-title { margin: 0 0 1rem; font-family: var(--font-display); font-weight: 500; font-size: 1.9rem; color: #f6f7f2; }
+  .panel-what, .panel-role { margin: 0; line-height: 1.7; }
+  .panel-sub { margin: 1.3rem 0 0.4rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mist); font-weight: 400; }
+
+  .map-hint {
+    position: absolute; z-index: 700; left: 50%; bottom: 1rem; transform: translateX(-50%);
+    margin: 0; font-size: 0.9rem; color: var(--mist); pointer-events: none;
+    text-shadow: 0 0 10px rgba(13, 16, 17, 1);
+    transition: opacity 0.6s;
+  }
+  .map-hint.gone { opacity: 0; }
+
+  .leaflet-control-zoom { border: 1px solid rgba(141, 154, 150, 0.35) !important; }
+  .leaflet-control-zoom a { background: rgba(13, 16, 17, 0.8) !important; color: var(--ash) !important; border-bottom-color: rgba(141, 154, 150, 0.35) !important; }
+  .leaflet-control-zoom a:hover { color: var(--manisat) !important; }
+  .leaflet-control-attribution { display: none; }
+
+  .edit-box { position: absolute; z-index: 900; left: 1rem; bottom: 1rem; width: min(28rem, calc(100% - 2rem)); padding: 0.8rem; background: rgba(13, 16, 17, 0.92); border: 1px solid var(--manisat); font-size: 0.85rem; }
+  .edit-box[hidden] { display: none; }
+  .edit-box p { margin: 0 0 0.5rem; }
+  .edit-box textarea { width: 100%; font: 0.78rem/1.4 monospace; background: #0a0d0e; color: var(--ash); border: 1px solid var(--rule); }
+
+  @media (max-width: 760px) {
+    .map-stage { height: calc(100vh - 7rem); }
+    .panel { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 55%; padding-bottom: 3.5rem; border-width: 1px 0 0; }
+    .place-label.rank-1 button { font-size: 1rem; }
+    .place-label.rank-2 button { font-size: 0.9rem; }
+    .leaflet-container:not(.zoomed) .place-label.rank-2 { opacity: 0; pointer-events: none; }
+    .map-hint { bottom: 0.6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+</style>
+
+<script>
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+  import { atmosphere } from '../scripts/atmosphere';
+
+  // Размер контурной карты, на которой заданы координаты
+  const W = 1938;
+  const H = 1366;
+
+  type Place = {
+    id: string; title: string; kind: string; kindLabel: string;
+    x: number; y: number; rank: number; what: string; role: string;
+  };
+
+  let map: L.Map | null = null;
+
+  const ll = (x: number, y: number): L.LatLngTuple => [H - y, x];
+
+  function init() {
+    const el = document.getElementById('map');
+    if (!el) return;
+    map?.remove();
+
+    const data = document.getElementById('places-data');
+    const places: Place[] = data ? JSON.parse(data.textContent || '[]') : [];
+    const editing = new URLSearchParams(location.search).has('edit');
+    const bounds = L.latLngBounds([0, 0], [H, W]);
+
+    map = L.map(el, {
+      crs: L.CRS.Simple,
+      zoomSnap: 0,          // масштаб непрерывный, без ступенек
+      zoomDelta: 0.5,
+      scrollWheelZoom: false, // колесо обрабатываем сами, чтобы приближение было плавным
+      minZoom: -2,
+      maxZoom: 1.5,
+      zoomControl: true,
+      attributionControl: false,
+      maxBounds: bounds.pad(0.15),
+      maxBoundsViscosity: 0.8,
+    });
+    // вписываем сам материк, без пустых полей листа
+    const view = L.latLngBounds([H - 1345, 50], [H - 55, 1890]);
+    map.fitBounds(view);
+    const fitZoom = map.getZoom();
+    map.setMinZoom(fitZoom - 0.4);
+    // дальше этого предела картинка рассыпается на пиксели: её исходник это фото листа
+    map.setMaxZoom(fitZoom + 1.3);
+    smoothWheel(map, el);
+
+    L.imageOverlay('/map/legendarium.webp', bounds).addTo(map);
+
+    const panel = document.getElementById('panel')!;
+    const hint = document.getElementById('map-hint');
+    const markers = new Map<string, L.Marker>();
+    let active: string | null = null;
+
+    const setZoomed = () => {
+      const z = map!.getZoom() > map!.getMinZoom() + 0.7;
+      el.classList.toggle('zoomed', z);
+    };
+    map.on('zoomend', setZoomed);
+    setZoomed();
+
+    function show(p: Place, move = false) {
+      if (active) markers.get(active)?.getElement()?.classList.remove('active');
+      active = p.id;
+      markers.get(p.id)?.getElement()?.classList.add('active');
+      (document.getElementById('panel-kind') as HTMLElement).textContent = p.kindLabel;
+      (document.getElementById('panel-title') as HTMLElement).textContent = p.title;
+      (document.getElementById('panel-what') as HTMLElement).textContent = p.what;
+      (document.getElementById('panel-role') as HTMLElement).textContent = p.role;
+      panel.hidden = false;
+      hint?.classList.add('gone');
+      history.replaceState(history.state, '', `${location.pathname}${location.search}#${p.id}`);
+      if (move) map!.panTo(ll(p.x, p.y), { animate: true });
+    }
+    function hide() {
+      panel.hidden = true;
+      if (active) markers.get(active)?.getElement()?.classList.remove('active');
+      active = null;
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+
+    for (const p of places) {
+      const icon = L.divIcon({
+        className: `place-label rank-${p.rank} kind-${p.kind}`,
+        html: `<button type="button"></button>`,
+        iconSize: [0, 0],
+      });
+      const m = L.marker(ll(p.x, p.y), { icon, draggable: editing, keyboard: false }).addTo(map);
+      const btn = m.getElement()!.querySelector('button')!;
+      btn.textContent = p.title;
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation(); // иначе карта сочтёт это кликом по пустому месту и закроет справку
+        if (editing) return;
+        atmosphere.bell(220 + p.rank * 30);
+        show(p);
+      });
+      markers.set(p.id, m);
+    }
+
+    document.getElementById('panel-close')!.onclick = hide;
+    map.on('click', () => { if (!editing) hide(); });
+    document.addEventListener('keydown', onKey);
+
+    if (editing) {
+      el.classList.add('editing');
+      const box = document.getElementById('edit-box')!;
+      const out = document.getElementById('edit-out') as HTMLTextAreaElement;
+      box.hidden = false;
+      const dump = () => {
+        out.value = places.map((p) => {
+          const c = markers.get(p.id)!.getLatLng();
+          return `${p.id}: x: ${Math.round(c.lng)}, y: ${Math.round(H - c.lat)}`;
+        }).join('\n');
+      };
+      markers.forEach((m) => m.on('drag dragend', dump));
+      dump();
+    }
+
+    const hash = decodeURIComponent(location.hash.slice(1));
+    const start = places.find((p) => p.id === hash);
+    if (start) show(start, true);
+  }
+
+  // Плавное колесо: каждое прокручивание сдвигает целевой масштаб, а кадры анимации
+  // подтягивают карту к нему без остановок. Приближение идёт к точке под курсором.
+  function smoothWheel(m: L.Map, host: HTMLElement) {
+    let target = m.getZoom();
+    let anchor = L.point(0, 0);
+    let raf = 0;
+    const step = () => {
+      raf = 0;
+      const cur = m.getZoom();
+      const diff = target - cur;
+      if (Math.abs(diff) < 0.003) {
+        m.setZoomAround(anchor, target, { animate: false });
+        return;
+      }
+      m.setZoomAround(anchor, cur + diff * 0.2, { animate: false });
+      raf = requestAnimationFrame(step);
+    };
+    host.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+      if (!raf) target = m.getZoom(); // после остановки отсчёт идёт от реального масштаба
+      target = Math.min(m.getMaxZoom(), Math.max(m.getMinZoom(), target - dy * 0.003));
+      anchor = m.mouseEventToContainerPoint(e);
+      if (!raf) raf = requestAnimationFrame(step);
+    }, { passive: false });
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') (document.getElementById('panel-close') as HTMLElement | null)?.click();
+  }
+
+  document.addEventListener('astro:page-load', init);
+  document.addEventListener('astro:before-swap', () => {
+    document.removeEventListener('keydown', onKey);
+    map?.remove();
+    map = null;
+  });
+</script>

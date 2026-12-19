@@ -38,6 +38,14 @@ export const scenes = {
     wind: 0.005,
     candle: 0.2,
   },
+  // Карта: без музыки, лёгкий ветер
+  map: {
+    art: null,
+    fog: 0.35,
+    music: null,
+    wind: 0.01,
+    candle: 0,
+  },
   // Служебные страницы (404 и т. п.): только туман
   quiet: {
     art: null,
