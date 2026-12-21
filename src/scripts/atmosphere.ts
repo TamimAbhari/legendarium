@@ -151,10 +151,22 @@ function buildCandle(c: AudioContext, dest: AudioNode): GainNode {
   return level;
 }
 
+/** Файл главной темы начинает качаться сразу при открытии сайта, а не после клика по «Войти». */
+const prewarmed = new Map<string, HTMLAudioElement>();
+function prewarm(src: string) {
+  if (prewarmed.has(src)) return;
+  const el = new Audio();
+  el.preload = 'auto';
+  el.src = src;
+  el.load();
+  prewarmed.set(src, el);
+}
+if (typeof window !== 'undefined' && scenes.home.music) prewarm(scenes.home.music.src);
+
 function getTrack(src: string): Track {
   let t = tracks.get(src);
   if (t) return t;
-  const el = new Audio(src);
+  const el = prewarmed.get(src) ?? new Audio(src);
   el.loop = true;
   el.preload = 'auto';
   const gain = ctx!.createGain();
@@ -211,7 +223,7 @@ function applyAudioState() {
   if (enabled) {
     ctx.resume().catch(() => {});
     applyScene();
-    ramp(master.gain, 1, 1.5);
+    ramp(master.gain, 1, 0.8);
   } else {
     ramp(master.gain, 0, 0.4);
     window.setTimeout(() => { if (!enabled) tracks.forEach((t) => t.el.pause()); }, 450);
