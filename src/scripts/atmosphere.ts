@@ -112,8 +112,35 @@ function buildWind(c: AudioContext, dest: AudioNode): GainNode {
   return level;
 }
 
+/* Свеча: настоящая запись горящей свечи (CC0, roisingleeson) в бесшовной петле. Если файл не загрузился, остаётся синтез ниже. */
+const CANDLE_GAIN = 1.0; // громкость записи свечи; общий уровень задаётся scene.candle в scenes.ts
+let candleReal = false;
+let candleLevel: GainNode | null = null;
+let hushGain: GainNode | null = null;
+let candleLoading = false;
+function loadCandle(c: AudioContext) {
+  if (candleLoading) return;
+  candleLoading = true;
+  fetch('/audio/candle/candle.m4a')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+    .then((ab) => c.decodeAudioData(ab))
+    .then((buf) => {
+      if (!candleLevel) return;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = CANDLE_GAIN;
+      src.connect(g).connect(candleLevel);
+      src.start(0, Math.random() * buf.duration);
+      hushGain?.disconnect(); // синтетический гул больше не нужен
+      candleReal = true;      // и синтетические щелчки тоже: в записи они настоящие
+    })
+    .catch(() => { /* нет файла: останется синтез */ });
+}
+
 function crackle(c: AudioContext, dest: AudioNode) {
-  if (!enabled || c.state !== 'running' || !noiseWhite || scene.candle < 0.01) return;
+  if (candleReal || !enabled || c.state !== 'running' || !noiseWhite || scene.candle < 0.01) return;
   const s = c.createBufferSource();
   s.buffer = noiseWhite;
   const hp = c.createBiquadFilter();
@@ -139,6 +166,9 @@ function buildCandle(c: AudioContext, dest: AudioNode): GainNode {
   lp.type = 'lowpass'; lp.frequency.value = 260;
   const gh = c.createGain(); gh.gain.value = 0.05;
   hush.connect(lp).connect(gh).connect(level);
+  candleLevel = level;
+  hushGain = gh;
+  loadCandle(c);
 
   hush.start(0, 3.3);
   lfo(c, 0.31, 0.02, gh.gain);
