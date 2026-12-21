@@ -128,8 +128,6 @@ function crackle(c: AudioContext, dest: AudioNode) {
   s.connect(hp).connect(g).connect(dest);
   s.start(t, Math.random() * 1.5, dur + 0.02);
 }
-
-/** Свеча: тихий гул пламени и редкое потрескивание; громкость места задаёт candleMaster. */
 function buildCandle(c: AudioContext, dest: AudioNode): GainNode {
   const level = c.createGain();
   level.gain.value = 0;
@@ -141,6 +139,7 @@ function buildCandle(c: AudioContext, dest: AudioNode): GainNode {
   lp.type = 'lowpass'; lp.frequency.value = 260;
   const gh = c.createGain(); gh.gain.value = 0.05;
   hush.connect(lp).connect(gh).connect(level);
+
   hush.start(0, 3.3);
   lfo(c, 0.31, 0.02, gh.gain);
   const tick = () => {
@@ -192,6 +191,7 @@ function ensureGraph() {
   keep.connect(keepGain).connect(master);
   keep.start();
   windMaster = buildWind(ctx, master);
+  loadFlips();
   candleMaster = buildCandle(ctx, master);
 }
 
@@ -257,6 +257,67 @@ function bell(freq: number) {
     o.start(now);
     o.stop(now + 2.8);
   });
+}
+
+/** Звук перелистывания: настоящие записи (CC0, StarNinjas), случайная на каждый раз; если не загрузились, синтез. */
+const PAPER_VOLUME = 0.5; // громкость записей, 0..1 (записи нормализованы к тихому уровню)
+const FLIP_FILES = [1, 3, 4, 5, 6, 8, 9, 10].map((n) => `/audio/flip/flip${n}.m4a`);
+let flipBuffers: AudioBuffer[] = [];
+let flipsLoading = false;
+let lastFlip = -1;
+function loadFlips() {
+  if (flipsLoading || !ctx) return;
+  flipsLoading = true;
+  const c = ctx;
+  FLIP_FILES.forEach((url) =>
+    fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .then((ab) => c.decodeAudioData(ab))
+      .then((buf) => { flipBuffers.push(buf); })
+      .catch(() => { /* нет файла: останется синтез */ })
+  );
+}
+
+function paper(dir = 1) {
+  if (!enabled || !ctx || !master || ctx.state !== 'running') return;
+  if (flipBuffers.length) {
+    let i = Math.floor(Math.random() * flipBuffers.length);
+    if (flipBuffers.length > 1 && i === lastFlip) i = (i + 1) % flipBuffers.length; // не два раза подряд одно и то же
+    lastFlip = i;
+    const src = ctx.createBufferSource();
+    src.buffer = flipBuffers[i];
+    src.playbackRate.value = (dir > 0 ? 1 : 0.94) + (Math.random() - 0.5) * 0.08;
+    const g = ctx.createGain();
+    g.gain.value = PAPER_VOLUME * (0.85 + Math.random() * 0.3);
+    src.connect(g).connect(master);
+    src.start();
+    return;
+  }
+  synthPaper(dir);
+}
+
+/** Запасной вариант: один короткий взмах шума. */
+function synthPaper(dir: number) {
+  if (!ctx || !master || !noiseWhite) return;
+  const now = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseWhite;
+  src.playbackRate.value = 0.85 + Math.random() * 0.3;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 900;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 0.7;
+  bp.frequency.setValueAtTime(dir > 0 ? 1800 : 3200, now);
+  bp.frequency.exponentialRampToValueAtTime(dir > 0 ? 3000 : 1900, now + 0.35);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(0.1, now + 0.09);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+  src.connect(hp).connect(bp).connect(g).connect(master);
+  src.start(now, Math.random() * 0.8);
+  src.stop(now + 0.5);
 }
 
 /** Если страница открылась «с нуля» без клика, браузер молчит: включим звук при первом касании. */
@@ -462,15 +523,14 @@ function init() {
   fogCur = fogTarget;
   if (enabled) { setSound(true); armUnlock(); }
 
-  // фоновая вкладка молчит
+  // звук не прерываем, когда человек ушёл на другую вкладку: музыка играет дальше.
+  // Возвращаясь, просто убеждаемся, что аудио не уснуло.
   document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.hidden) { ctx.suspend().catch(() => {}); tracks.forEach((t) => t.el.pause()); }
-    else if (enabled) applyAudioState();
+    if (!document.hidden && enabled && ctx) applyAudioState();
   });
   addEventListener('pageshow', (e) => {
     if ((e as PageTransitionEvent).persisted) applyAudioState();
   });
 }
 
-export const atmosphere = { init, setSound, bell, isOn: () => enabled };
+export const atmosphere = { init, setSound, bell, paper, isOn: () => enabled };

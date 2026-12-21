@@ -18,7 +18,7 @@ export const scenes = {
   home: {
     art: '/art/backdrop.jpg',
     fog: 1,
-    music: { src: '/audio/fog-theme.m4a', volume: 0.2 },
+    music: { src: '/audio/site-theme.m4a', volume: 0.2 },
     wind: 0,
     candle: 0,
   },

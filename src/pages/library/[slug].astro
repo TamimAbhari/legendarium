@@ -191,6 +191,7 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
 </style>
 
 <script>
+  import { atmosphere } from '../../scripts/atmosphere';
   let cleanup: (() => void) | null = null;
 
   function init() {
@@ -257,8 +258,10 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
     const go = (d: number) => {
       const n = Math.min(pages - 1, Math.max(0, page + d));
       if (n === page) return;
+      const dir = n > page ? 1 : -1;
       page = n;
       show(true);
+      atmosphere.paper(dir);
     };
 
     prev.onclick = () => go(-1);
