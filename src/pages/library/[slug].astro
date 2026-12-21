@@ -14,14 +14,305 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
 ---
 
 <Base scene="study" title={book.data.title} description={book.data.summary}>
-  <article>
-    <header class="article-head">
-      <p class="category"><a href="/library/">Библиотека</a>{shelf && <> / {shelf.title}</>}</p>
-      <h1 class="display page-title">{book.data.title}</h1>
-      <p class="summary">{book.data.author}. {book.data.summary}</p>
-    </header>
-    <div class:list={['prose', { verse: book.data.shelf === 'poetry' }]}>
-      <Content />
+  <!-- Кабинет: арт стола занимает экран как «cover». Свеча справа даёт тёплый мерцающий свет. -->
+  <div class="study-stage" aria-hidden="true">
+    <div class="study-frame">
+      <img src="/art/study.jpg" alt="" width="2576" height="1449" decoding="async" fetchpriority="high" />
+      <div class="study-glow"></div>
+      <div class="study-flame"></div>
     </div>
+    <div class="study-shade"></div>
+  </div>
+
+  <article class="study-ui" data-study>
+    <p class="study-back"><a href="/library/" data-bell="196">← В башню</a>{shelf && <span> · {shelf.title}</span>}</p>
+
+    <div class:list={['sheet', { verse: book.data.shelf === 'poetry' }]}>
+      <div class="sheet-viewport" tabindex="0" aria-label="Текст">
+        <div class="sheet-flow">
+          <header class="sheet-head">
+            <h1>{book.data.title}</h1>
+            <p class="by">{book.data.author}</p>
+            <p class="sum">{book.data.summary}</p>
+            <hr />
+          </header>
+          <div class="sheet-text prose"><Content /></div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sheet-nav" aria-label="Страницы">
+      <button type="button" class="prev" aria-label="Назад" data-bell="262">‹</button>
+      <span class="count" aria-live="polite"></span>
+      <button type="button" class="next" aria-label="Дальше" data-bell="294">›</button>
+    </nav>
   </article>
 </Base>
+
+<style is:global>
+  /* ---------- сцена: стол ---------- */
+  .study-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0b0908; }
+  .study-frame {
+    --W: max(100vw, 177.78vh);
+    position: absolute;
+    width: var(--W);
+    aspect-ratio: 2576 / 1449;
+    left: min(0px, max(calc(100vw - var(--W)), calc(50vw - var(--W) * 0.62)));
+    top: 50%;
+    transform: translateY(-50%);
+    animation: study-settle 2.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes study-settle { from { opacity: 0; transform: translateY(-50%) scale(1.09); filter: brightness(0.5); } to { opacity: 1; transform: translateY(-50%) scale(1); filter: none; } }
+  .study-frame img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: brightness(0.78) saturate(0.95); }
+
+  /* свеча: тёплое пятно света на столе и дрожащий огонёк; --f (0.6..1) задаёт скрипт */
+  .study-glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 52% 70% at 93% 43%, rgba(255, 168, 72, 0.22), rgba(255, 140, 50, 0.08) 45%, transparent 72%);
+    mix-blend-mode: screen;
+    opacity: var(--f, 0.85);
+  }
+  .study-flame {
+    position: absolute;
+    left: 94.7%; top: 35.5%;
+    width: 4.5%; aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(255, 214, 140, 0.55), rgba(255, 170, 70, 0.18) 45%, transparent 70%);
+    mix-blend-mode: screen;
+    opacity: var(--f, 0.85);
+  }
+  .study-shade {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 56% 50%, rgba(0, 0, 0, 0.0) 35%, rgba(0, 0, 0, 0.6) 100%);
+  }
+
+  /* ---------- экран читальни: без прокрутки страницы ---------- */
+  body:has(.study-ui) { overflow: hidden; }
+  body:has(.study-ui) .site-footer { display: none; }
+  .study-ui {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    top: var(--study-top, 4.5rem);
+    z-index: 1;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-items: center;
+    padding: 0 1rem 0.8rem;
+  }
+  .study-back { margin: 0.2rem 0 0.7rem; font-size: 0.9rem; color: var(--mist); width: min(46rem, 100%); }
+  .study-back a { color: var(--ash); text-decoration-color: var(--mist); }
+  .study-back a:hover { color: var(--manisat); }
+
+  /* ---------- лист ---------- */
+  .sheet {
+    position: relative;
+    width: min(46rem, 100%);
+    min-height: 0;
+    padding: clamp(1.4rem, 3.2vw, 2.6rem) clamp(1.4rem, 3.6vw, 3rem);
+    color: #2b2017;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(255, 244, 214, 0.35), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+      #d9c6a0;
+    border-radius: 3px;
+    box-shadow:
+      inset 0 0 60px rgba(120, 80, 30, 0.35),
+      inset 0 0 8px rgba(80, 50, 20, 0.45),
+      0 18px 50px rgba(0, 0, 0, 0.6),
+      0 2px 6px rgba(0, 0, 0, 0.5);
+    transform: rotate(-0.25deg);
+    animation: sheet-in 1.4s 0.5s ease both;
+  }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(14px) rotate(-0.6deg); } to { opacity: 1; transform: translateY(0) rotate(-0.25deg); } }
+  /* тёплый свет свечи ложится на правый край листа */
+  .sheet::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(270deg, rgba(255, 170, 70, 0.28), transparent 38%);
+    mix-blend-mode: soft-light;
+    opacity: var(--f, 0.85);
+  }
+
+  .sheet, .sheet * { text-shadow: none; }
+  .sheet-viewport { height: 100%; overflow: auto; outline: 0; scrollbar-width: thin; scrollbar-color: rgba(90, 60, 30, 0.5) transparent; }
+  .sheet-flow { font-size: clamp(1.02rem, 1.45vw, 1.2rem); line-height: 1.72; hyphens: auto; -webkit-hyphens: auto; text-align: left; }
+  .sheet-flow h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.9em; line-height: 1.15; margin: 0 0 0.5em; color: #1d140c; }
+  .sheet-head .by { margin: 0; font-style: italic; color: #5a4430; }
+  .sheet-head .sum { margin: 0.5em 0 0; color: #4b3a29; font-size: 0.95em; }
+  .sheet-head hr { border: 0; height: 1px; margin: 1.1em 0 1.3em; background: linear-gradient(90deg, rgba(60, 40, 20, 0.55), rgba(60, 40, 20, 0.05)); }
+  .sheet-text > * + * { margin-top: 0.9em; }
+  .sheet-text p { margin: 0; text-indent: 1.4em; color: #2b2017; }
+  .sheet-text p:first-child, .sheet-text hr + p { text-indent: 0; }
+  .sheet-text p:first-child::first-letter { font-family: var(--font-display); font-size: 3.3em; float: left; line-height: 0.8; margin: 0.08em 0.1em 0 0; color: #5b2a14; }
+  .sheet.verse .sheet-text p { text-indent: 0; white-space: pre-line; }
+  .sheet-text h2, .sheet-text h3 { font-family: var(--font-display); color: #1d140c; margin: 1.2em 0 0.4em; break-after: avoid; }
+  .sheet-text blockquote { margin-left: 0; padding-left: 1em; border-left: 2px solid rgba(90, 40, 20, 0.5); color: #3a2b1d; }
+  .sheet-text a { color: #5b2a14; }
+  .sheet-text p, .sheet-text li { orphans: 2; widows: 2; }
+
+  /* постраничный режим: включает скрипт. Без скрипта лист просто прокручивается. */
+  .sheet.paged .sheet-viewport { overflow: hidden; position: relative; }
+  .sheet.paged .sheet-flow {
+    height: 100%;
+    column-width: var(--cw, 30rem);
+    column-gap: var(--gap, 4rem);
+    column-fill: auto;
+    transition: transform 0.75s cubic-bezier(0.65, 0, 0.2, 1);
+    will-change: transform;
+  }
+  .sheet.paged .sheet-flow > * { break-inside: auto; }
+  .sheet.paged .sheet-head { break-inside: avoid; }
+  /* лёгкая тень сгиба, пока лист «переворачивается» */
+  .sheet.turning .sheet-viewport::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, transparent 40%, rgba(60, 35, 12, 0.14) 50%, transparent 60%);
+    animation: fold 0.75s ease;
+  }
+  @keyframes fold { from { transform: translateX(-30%); opacity: 0; } 40% { opacity: 1; } to { transform: translateX(30%); opacity: 0; } }
+
+  /* ---------- перелистывание ---------- */
+  .sheet-nav { display: flex; align-items: center; gap: 1.4rem; margin-top: 0.9rem; color: var(--mist); font-size: 0.9rem; min-height: 2.4rem; }
+  .sheet-nav[hidden] { display: none; }
+  .sheet-nav button {
+    font: inherit; font-size: 1.9rem; line-height: 1; color: var(--ash); background: none; border: 0; cursor: pointer;
+    padding: 0.1rem 0.7rem 0.3rem; transition: color 0.3s, opacity 0.3s;
+  }
+  .sheet-nav button:hover:not(:disabled) { color: var(--manisat); }
+  .sheet-nav button:disabled { opacity: 0.25; cursor: default; }
+  .sheet-nav .count { min-width: 6rem; text-align: center; letter-spacing: 0.08em; }
+
+  @media (max-width: 760px) {
+    .study-ui { padding: 0 0.6rem 0.4rem; }
+    .sheet { padding: 1.3rem 1.2rem; }
+    .sheet-flow { font-size: 1.02rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .study-frame, .sheet { animation: none; }
+    .sheet.paged .sheet-flow { transition: none; }
+  }
+</style>
+
+<script>
+  let cleanup: (() => void) | null = null;
+
+  function init() {
+    cleanup?.();
+    cleanup = null;
+    const ui = document.querySelector<HTMLElement>('[data-study]');
+    if (!ui) return;
+
+    const sheet = ui.querySelector<HTMLElement>('.sheet')!;
+    const viewport = sheet.querySelector<HTMLElement>('.sheet-viewport')!;
+    const flow = sheet.querySelector<HTMLElement>('.sheet-flow')!;
+    const nav = ui.querySelector<HTMLElement>('.sheet-nav')!;
+    const prev = nav.querySelector<HTMLButtonElement>('.prev')!;
+    const next = nav.querySelector<HTMLButtonElement>('.next')!;
+    const count = nav.querySelector<HTMLElement>('.count')!;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // верх экрана читальни = низ шапки
+    const header = document.querySelector('.site-header');
+    if (header) ui.style.setProperty('--study-top', `${Math.round(header.getBoundingClientRect().bottom)}px`);
+
+    // ---- свеча: сглаженный случайный шум даёт живое мерцание ----
+    let f = 0.85, target = 0.85, fr = 0, tick = 0;
+    const flicker = (now: number) => {
+      if (now > tick) { target = 0.62 + Math.random() * 0.38; tick = now + 90 + Math.random() * 260; }
+      f += (target - f) * 0.12;
+      document.documentElement.style.setProperty('--f', f.toFixed(3));
+      fr = requestAnimationFrame(flicker);
+    };
+    if (!still) fr = requestAnimationFrame(flicker);
+
+    // ---- постраничная вёрстка ----
+    let page = 0, pages = 1, step = 0, busy: number | undefined;
+
+    const show = (animate: boolean) => {
+      flow.style.transition = animate && !still ? '' : 'none';
+      flow.style.transform = `translateX(${-page * step}px)`;
+      if (animate && !still) {
+        sheet.classList.add('turning');
+        clearTimeout(busy);
+        busy = window.setTimeout(() => sheet.classList.remove('turning'), 780);
+      }
+      count.textContent = `${page + 1} из ${pages}`;
+      prev.disabled = page === 0;
+      next.disabled = page >= pages - 1;
+    };
+
+    const layout = () => {
+      sheet.classList.remove('paged');
+      flow.style.removeProperty('--cw');
+      flow.style.transform = '';
+      const w = viewport.clientWidth;
+      const gap = Math.max(48, Math.round(w * 0.12));
+      sheet.classList.add('paged');
+      flow.style.setProperty('--cw', `${w}px`);
+      flow.style.setProperty('--gap', `${gap}px`);
+      step = w + gap;
+      pages = Math.max(1, Math.round((flow.scrollWidth + gap) / step));
+      page = Math.min(page, pages - 1);
+      nav.hidden = pages <= 1;
+      show(false);
+    };
+
+    const go = (d: number) => {
+      const n = Math.min(pages - 1, Math.max(0, page + d));
+      if (n === page) return;
+      page = n;
+      show(true);
+    };
+
+    prev.onclick = () => go(-1);
+    next.onclick = () => go(1);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); go(-1); }
+      else if (e.key === 'Home') { e.preventDefault(); go(-pages); }
+      else if (e.key === 'End') { e.preventDefault(); go(pages); }
+    };
+    document.addEventListener('keydown', onKey);
+
+    // колесо и тачпад: один жест = одна страница
+    let wheelLock = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (pages <= 1) return;
+      e.preventDefault();
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(d) < 8 || performance.now() < wheelLock) return;
+      wheelLock = performance.now() + 800;
+      go(d > 0 ? 1 : -1);
+    };
+    sheet.addEventListener('wheel', onWheel, { passive: false });
+
+    // свайп
+    let sx = 0, sy = 0;
+    const onTouchStart = (e: TouchEvent) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; };
+    const onTouchEnd = (e: TouchEvent) => {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1);
+    };
+    sheet.addEventListener('touchstart', onTouchStart, { passive: true });
+    sheet.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    // шрифты и размер окна меняют разбивку на страницы
+    const ro = new ResizeObserver(() => layout());
+    ro.observe(viewport);
+    document.fonts?.ready.then(layout);
+    layout();
+
+    cleanup = () => {
+      cancelAnimationFrame(fr);
+      document.documentElement.style.removeProperty('--f');
+      document.removeEventListener('keydown', onKey);
+      sheet.removeEventListener('wheel', onWheel);
+      sheet.removeEventListener('touchstart', onTouchStart);
+      sheet.removeEventListener('touchend', onTouchEnd);
+      ro.disconnect();
+      clearTimeout(busy);
+    };
+  }
+
+  document.addEventListener('astro:page-load', init);
+  document.addEventListener('astro:before-swap', () => { cleanup?.(); cleanup = null; });
+</script>

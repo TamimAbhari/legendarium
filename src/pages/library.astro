@@ -6,60 +6,209 @@ import { shelves } from '../data/library';
 const books = (await getCollection('library', (b) => import.meta.env.DEV || !b.data.draft)).sort((a, b) =>
   a.data.title.localeCompare(b.data.title, 'ru'),
 );
-
-const heights = [15, 17, 14, 18, 16, 13, 17];
+// Полки, на которых уже есть книги, в порядке, заданном в data/library.ts
+const groups = shelves
+  .map((shelf) => ({ shelf, books: books.filter((b) => b.data.shelf === shelf.id) }))
+  .filter((g) => g.books.length > 0);
 ---
 
-<Base scene="tower" title="Библиотека" description="Художественная проза, поэзия и рукописи жителей мира, расставленные по полкам.">
-  <h1 class="display page-title">Библиотека</h1>
-  <p class="lib-lead">
-    Здесь тексты, а не справка: рассказы и стихи автора, хроники и записки жителей мира. Герои
-    могут ошибаться и спорить друг с другом.
-  </p>
-
-  <div class="lib-filters" role="group" aria-label="Полки">
-    <button type="button" class="chip" data-shelf="all" aria-pressed="true">Все полки</button>
-    {shelves.map((s) => (
-      <button type="button" class="chip" data-shelf={s.id} aria-pressed="false">{s.title}</button>
-    ))}
+<Base scene="tower" title="Библиотека" description="Рассказы, хроники и записки жителей мира. Не справочник: герои могут ошибаться и спорить друг с другом.">
+  <!-- Башня: арт занимает экран как «cover», но слои окна привязаны к самой картинке,
+       поэтому снег и свет всегда остаются точно в проёме. -->
+  <div class="tower-stage" aria-hidden="true">
+    <div class="tower-frame">
+      <img class="tower-img" src="/art/tower.jpg" alt="" width="2576" height="1449" decoding="async" fetchpriority="high" />
+      <div class="tower-light"></div>
+      <div class="tower-window">
+        <canvas class="tower-snow"></canvas>
+        <div class="tower-haze"></div>
+      </div>
+    </div>
+    <div class="tower-shade"></div>
   </div>
 
-  <div class="lib-room">
-    {shelves.map((shelf) => (
-      <section class="shelf" data-shelf={shelf.id} aria-labelledby={`shelf-${shelf.id}`}>
-        <h2 class="category-heading" id={`shelf-${shelf.id}`}>{shelf.title}</h2>
-        <p class="shelf-desc">{shelf.description}</p>
-        <ul class="spines">
-          {books.filter((b) => b.data.shelf === shelf.id).map((book, i) => (
-            <li style={`height:${heights[i % heights.length]}rem`}>
-              <a class="spine" href={`/library/${book.id}/`} title={`${book.data.title}, ${book.data.author}`}>
-                <span class="spine-title">{book.data.title}</span>
-                <span class="spine-author">{book.data.author}</span>
-              </a>
-            </li>
-          ))}
-          {Array.from({ length: shelf.slots }).map((_, i) => (
-            <li class="spine spine-empty" style={`height:${heights[(i + 2) % heights.length]}rem`} aria-hidden="true"></li>
-          ))}
-        </ul>
-        <div class="shelf-board"></div>
-        {!books.some((b) => b.data.shelf === shelf.id) && <p class="shelf-empty">Книги появятся здесь скоро.</p>}
-      </section>
-    ))}
-  </div>
+  <section class="tower-ui" aria-labelledby="lib-title">
+    <h1 class="display" id="lib-title">Библиотека</h1>
+    <p class="tower-lead">
+      Здесь тексты, а не справка. Рассказы, хроники и записки жителей мира; герои могут ошибаться и спорить друг с другом.
+    </p>
 
-  <script>
-    // Привязываем фильтры при каждом показе страницы (переходы идут без перезагрузки)
-    document.addEventListener('astro:page-load', () => {
-      const chips = document.querySelectorAll<HTMLButtonElement>('.chip');
-      const shelves = document.querySelectorAll<HTMLElement>('.shelf');
-      chips.forEach((chip) =>
-        chip.addEventListener('click', () => {
-          const id = chip.dataset.shelf;
-          chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
-          shelves.forEach((s) => (s.hidden = id !== 'all' && s.dataset.shelf !== id));
-        }),
-      );
-    });
-  </script>
+    <div class="tower-list">
+      {groups.map((g) => (
+        <section class="tower-shelf" aria-labelledby={`shelf-${g.shelf.id}`}>
+          <h2 id={`shelf-${g.shelf.id}`}>{g.shelf.title}</h2>
+          <ul>
+            {g.books.map((book) => (
+              <li>
+                <a href={`/library/${book.id}/`} data-bell="233">
+                  <span class="t">{book.data.title}</span>
+                  <span class="a">{book.data.author}</span>
+                  <span class="s">{book.data.summary}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p class="tower-more">Остальные полки пока пусты.</p>
+    </div>
+  </section>
 </Base>
+
+<style is:global>
+  /* ---------- сцена ---------- */
+  .tower-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0b0d0e; }
+  .tower-frame {
+    --W: max(100vw, 177.78vh);
+    position: absolute;
+    width: var(--W);
+    aspect-ratio: 2576 / 1449;
+    /* по горизонтали держим в кадре окно (справа), по вертикали центрируем */
+    left: min(0px, max(calc(100vw - var(--W)), calc(50vw - var(--W) * 0.8)));
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .tower-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: brightness(0.9); }
+
+  /* проём окна: координаты из самой картинки, в долях её размера */
+  .tower-window {
+    position: absolute;
+    left: 78.4%;
+    top: 29.3%;
+    width: 7.55%;
+    height: 33.6%;
+    overflow: hidden;
+    border-radius: 50% 50% 0 0 / 21% 21% 0 0;
+  }
+  .tower-snow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tower-haze {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(to top, rgba(206, 216, 222, 0.0) 0%, rgba(206, 216, 222, 0.16) 42%, rgba(206, 216, 222, 0.0) 62%),
+      linear-gradient(90deg, transparent, rgba(220, 228, 232, 0.18), transparent);
+    background-size: 100% 100%, 220% 100%;
+    animation: haze-drift 38s linear infinite;
+    mix-blend-mode: screen;
+  }
+  @keyframes haze-drift { from { background-position: 0 0, 0 0; } to { background-position: 0 0, -220% 0; } }
+
+  /* холодный свет из окна на стене слева */
+  .tower-light {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 34% 55% at 79% 48%, rgba(186, 204, 218, 0.17), rgba(186, 204, 218, 0) 70%);
+    mix-blend-mode: screen;
+    animation: light-breathe 11s ease-in-out infinite;
+  }
+  @keyframes light-breathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+
+  /* затемнение под список слева */
+  .tower-shade {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(90deg, rgba(8, 10, 11, 0.82) 0%, rgba(8, 10, 11, 0.55) 38%, rgba(8, 10, 11, 0) 66%),
+      radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%);
+  }
+
+  /* ---------- список ---------- */
+  .tower-ui { position: relative; z-index: 1; min-height: calc(100vh - 21rem); padding: 3rem 0 4rem; max-width: 30rem; hyphens: none; -webkit-hyphens: none; }
+  .tower-ui h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(2.2rem, 4.2vw, 3.2rem); margin: 0 0 1rem; color: #f6f7f2; text-shadow: 0 0 14px rgba(13, 16, 17, 0.9); }
+  .tower-lead { margin: 0 0 2.5rem; line-height: 1.7; color: var(--ink-secondary); font-size: 1.05rem; }
+  .tower-shelf h2 { margin: 0 0 0.8rem; font-size: 0.8rem; font-weight: 400; letter-spacing: 0.22em; text-transform: uppercase; color: var(--mist); }
+  .tower-shelf ul { list-style: none; margin: 0 0 2rem; padding: 0; }
+  .tower-shelf li + li { margin-top: 0.4rem; }
+  .tower-shelf a {
+    display: grid; gap: 0.15rem;
+    padding: 0.8rem 1rem 0.9rem 1.1rem;
+    border-left: 1px solid rgba(141, 154, 150, 0.35);
+    text-decoration: none; color: inherit;
+    transition: border-color 0.4s, background 0.4s, padding-left 0.4s;
+  }
+  .tower-shelf a:hover, .tower-shelf a:focus-visible { border-color: var(--manisat); background: rgba(13, 16, 17, 0.5); padding-left: 1.4rem; }
+  .tower-shelf .t { font-family: var(--font-display); font-size: 1.45rem; color: #f1f2ec; line-height: 1.25; transition: color 0.3s; }
+  .tower-shelf a:hover .t, .tower-shelf a:focus-visible .t { color: var(--manisat); }
+  .tower-shelf .a { font-size: 0.85rem; color: var(--mist); }
+  .tower-shelf .s { font-size: 0.95rem; line-height: 1.55; color: var(--ink-secondary); }
+  .tower-more { margin: 0; font-size: 0.9rem; color: var(--mist); }
+
+  @media (max-width: 760px) {
+    .tower-ui { max-width: none; padding-top: 2rem; }
+    .tower-shade { background: linear-gradient(180deg, rgba(8, 10, 11, 0.55), rgba(8, 10, 11, 0.8)); }
+  }
+  /* уход к столу: камера шагает вперёд и свет гаснет */
+  .tower-frame { transition: transform 0.9s cubic-bezier(0.5, 0, 0.8, 0.4), filter 0.9s ease-in; transform-origin: 78% 55%; }
+  .tower-stage.diving .tower-frame { transform: translateY(-50%) scale(1.22); filter: brightness(0.15); }
+  .tower-ui { transition: opacity 0.5s ease; }
+  .tower-stage.diving ~ .tower-ui { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .tower-haze, .tower-light { animation: none; } .tower-frame { transition: none; } }
+</style>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  // Снег в проёме окна. Медленный и редкий: это дальний вид, а не метель.
+  let raf = 0;
+
+  function start() {
+    cancelAnimationFrame(raf);
+    const canvas = document.querySelector<HTMLCanvasElement>('.tower-snow');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    type Flake = { x: number; y: number; r: number; v: number; d: number; p: number };
+    let w = 0, h = 0, flakes: Flake[] = [];
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.max(14, Math.round((w * h) / 900));
+      flakes = Array.from({ length: n }, () => {
+        const near = Math.random();
+        return { x: Math.random() * w, y: Math.random() * h, r: 0.4 + near * 1.3, v: 3 + near * 9, d: (Math.random() - 0.3) * 4, p: Math.random() * 6.28 };
+      });
+    };
+    size();
+    new ResizeObserver(size).observe(canvas);
+
+    let last = performance.now();
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        if (!still) {
+          f.y += f.v * dt;
+          f.x += (f.d + Math.sin(now / 2200 + f.p) * 3) * dt;
+          if (f.y > h + 2) { f.y = -2; f.x = Math.random() * w; }
+          if (f.x > w + 2) f.x = -2; else if (f.x < -2) f.x = w + 2;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+        ctx.fillStyle = `rgba(236, 241, 244, ${0.25 + f.r * 0.22})`;
+        ctx.fill();
+      }
+      if (!still) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  }
+
+  // Выбор текста: короткий «шаг вперёд» и переход к столу
+  function bindDive() {
+    const stage = document.querySelector('.tower-stage');
+    if (!stage || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll<HTMLAnchorElement>('.tower-shelf a').forEach((a) =>
+      a.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        stage.classList.add('diving');
+        setTimeout(() => navigate(a.href), 850);
+      }),
+    );
+  }
+
+  document.addEventListener('astro:page-load', () => { start(); bindDive(); });
+  document.addEventListener('astro:before-swap', () => cancelAnimationFrame(raf));
+</script>

@@ -1,6 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
 import { getCollection } from 'astro:content';
+// стили Leaflet подключаем как стили страницы, а не из скрипта: при переходе без перезагрузки
+// они приходят вместе с самой страницей и не опаздывают относительно карты
+import 'leaflet/dist/leaflet.css';
 
 const kinds = { region: 'Земля', mountains: 'Горы', city: 'Город', sea: 'Море' } as const;
 const places = (await getCollection('places')).map((p) => ({
@@ -18,7 +21,9 @@ const places = (await getCollection('places')).map((p) => ({
 
 <Base scene="map" title="Карта" description="Карта мира: нажми на название места, и тебе расскажут, что это и какую роль оно сыграло.">
   <div class="map-stage">
+    <div class="map-table" aria-hidden="true"><img src="/art/table.jpg" alt="" width="2576" height="1449" decoding="async" fetchpriority="high" /></div>
     <div id="map-canvas" aria-label="Карта мира"></div>
+    <div class="map-light" aria-hidden="true"></div>
 
     <aside id="panel" class="panel" hidden aria-live="polite">
       <button type="button" class="panel-close" id="panel-close" aria-label="Закрыть">×</button>
@@ -51,6 +56,19 @@ const places = (await getCollection('places')).map((p) => ({
     bottom: 0;
     top: var(--map-top, 4.5rem);
   }
+  /* стол под листом: при перемещении движется медленнее листа, отсюда ощущение глубины */
+  .map-stage { overflow: hidden; background: #0b0908; }
+  .map-table { position: absolute; inset: -9%; pointer-events: none; will-change: transform; }
+  .map-table img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.62) saturate(0.95); }
+  .map-table::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 55% 50%, transparent 40%, rgba(0, 0, 0, 0.65) 100%); }
+  /* тёплый свет свечи из-за кадра, справа сверху; мерцает вместе со свечой кабинета */
+  .map-light {
+    position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse 70% 90% at 100% 20%, rgba(255, 170, 72, 0.22), transparent 70%);
+    mix-blend-mode: soft-light;
+    opacity: var(--f, 0.85);
+  }
+  .leaflet-image-layer { box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 3px 10px rgba(0, 0, 0, 0.55); }
   #map-canvas {
     position: absolute;
     inset: 0;
@@ -70,23 +88,27 @@ const places = (await getCollection('places')).map((p) => ({
   .place-label button {
     font: inherit;
     font-family: var(--font-display);
-    color: #f1f2ec;
+    font-weight: 600;
+    color: #2a1a0e;
     background: none;
     border: 0;
     padding: 0.1em 0.3em;
     cursor: pointer;
     white-space: nowrap;
     transform: translate(-50%, -50%);
-    text-shadow: 0 0 8px rgba(13, 16, 17, 1), 0 0 16px rgba(13, 16, 17, 0.95);
+    /* бумажная обводка вокруг букв «стирает» линии рисунка под надписью */
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.28em rgba(224, 207, 166, 0.96);
+    text-shadow: 0 0 6px rgba(224, 207, 166, 1), 0 0 14px rgba(224, 207, 166, 0.9);
     letter-spacing: 0.04em;
     transition: color 0.3s;
   }
-  .place-label button:hover, .place-label.active button { color: var(--manisat); }
-  .place-label.rank-1 button { font-size: 1.3rem; }
-  .place-label.rank-2 button { font-size: 1.1rem; }
-  .place-label.rank-3 button { font-size: 0.95rem; color: var(--ash); }
+  .place-label button:hover, .place-label.active button { color: #8a1c10; }
+  .place-label.rank-1 button { font-size: 1.35rem; }
+  .place-label.rank-2 button { font-size: 1.15rem; }
+  .place-label.rank-3 button { font-size: 1rem; font-weight: 600; color: #2a1a0e; }
   .place-label.kind-city button { font-style: italic; }
-  .place-label.kind-sea button { color: var(--mist); letter-spacing: 0.35em; font-style: italic; }
+  .place-label.kind-sea button { color: #2f3d45; letter-spacing: 0.35em; font-style: italic; font-weight: 600; }
   .place-label.kind-mountains button { letter-spacing: 0.12em; }
   .leaflet-container:not(.zoomed) .place-label.rank-3 { opacity: 0; pointer-events: none; }
   .place-label { transition: opacity 0.4s; }
@@ -102,23 +124,25 @@ const places = (await getCollection('places')).map((p) => ({
     max-height: calc(100% - 2rem);
     overflow-y: auto;
     padding: 1.5rem 1.5rem 1.7rem;
-    background: rgba(13, 16, 17, 0.9);
-    border: 1px solid rgba(141, 154, 150, 0.35);
-    color: #eceee8;
+    background: radial-gradient(ellipse at 50% 30%, rgba(255, 244, 214, 0.35), transparent 70%), #d9c6a0;
+    border-radius: 3px;
+    box-shadow: inset 0 0 40px rgba(120, 80, 30, 0.3), 0 16px 40px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.5);
+    color: #2b2017;
     animation: panel-in 0.5s ease both;
   }
   .panel[hidden] { display: none; }
   @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } }
   .panel-close {
     position: absolute; top: 0.4rem; right: 0.7rem;
-    font-size: 1.6rem; line-height: 1; color: var(--mist);
+    font-size: 1.6rem; line-height: 1; color: #5a4430;
     background: none; border: 0; cursor: pointer;
   }
-  .panel-close:hover { color: var(--manisat); }
-  .panel-kind { margin: 0 0 0.3rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mist); }
-  .panel-title { margin: 0 0 1rem; font-family: var(--font-display); font-weight: 500; font-size: 1.9rem; color: #f6f7f2; }
-  .panel-what, .panel-role { margin: 0; line-height: 1.7; }
-  .panel-sub { margin: 1.3rem 0 0.4rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mist); font-weight: 400; }
+  .panel-close:hover { color: #8a1c10; }
+  .panel-kind { margin: 0 0 0.3rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: #6a5238; }
+  .panel-title { margin: 0 0 1rem; font-family: var(--font-display); font-weight: 600; font-size: 1.9rem; color: #1d140c; }
+  .panel, .panel * { text-shadow: none; }
+  .panel-what, .panel-role { margin: 0; line-height: 1.7; color: #2b2017; }
+  .panel-sub { margin: 1.3rem 0 0.4rem; font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: #6a5238; font-weight: 400; }
 
   .map-hint {
     position: absolute; z-index: 700; left: 50%; bottom: 1rem; transform: translateX(-50%);
@@ -126,7 +150,10 @@ const places = (await getCollection('places')).map((p) => ({
     text-shadow: 0 0 10px rgba(13, 16, 17, 1);
     transition: opacity 0.6s;
   }
+  .map-hint { padding: 0.3rem 0.9rem; background: rgba(13, 16, 17, 0.7); border-radius: 2rem; color: var(--ash); text-shadow: none; }
   .map-hint.gone { opacity: 0; }
+  /* на светлом листе кнопка звука нужна на тёмной подложке */
+  body:has(.map-stage) .mute { background: rgba(13, 16, 17, 0.72); border-radius: 2rem; padding: 0.35rem 0.9rem 0.35rem 0.7rem; text-shadow: none; }
 
   .leaflet-control-zoom { border: 1px solid rgba(141, 154, 150, 0.35) !important; }
   .leaflet-control-zoom a { background: rgba(13, 16, 17, 0.8) !important; color: var(--ash) !important; border-bottom-color: rgba(141, 154, 150, 0.35) !important; }
@@ -139,7 +166,7 @@ const places = (await getCollection('places')).map((p) => ({
   .edit-box textarea { width: 100%; font: 0.78rem/1.4 monospace; background: #0a0d0e; color: var(--ash); border: 1px solid var(--rule); }
 
   @media (max-width: 760px) {
-    .panel { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 55%; padding-bottom: 3.5rem; border-width: 1px 0 0; }
+    .panel { top: auto; bottom: 3rem; right: 0; left: 0; width: auto; max-height: 52%; border-radius: 3px 3px 0 0; }
     .place-label.rank-1 button { font-size: 1rem; }
     .place-label.rank-2 button { font-size: 0.9rem; }
     .leaflet-container:not(.zoomed) .place-label.rank-2 { opacity: 0; pointer-events: none; }
@@ -150,7 +177,6 @@ const places = (await getCollection('places')).map((p) => ({
 
 <script>
   import L from 'leaflet';
-  import 'leaflet/dist/leaflet.css';
   import { atmosphere } from '../scripts/atmosphere';
 
   // Размер контурной карты, на которой заданы координаты
@@ -163,12 +189,15 @@ const places = (await getCollection('places')).map((p) => ({
   };
 
   let map: L.Map | null = null;
+  let sizeWatch: ResizeObserver | null = null;
 
   const ll = (x: number, y: number): L.LatLngTuple => [H - y, x];
 
   function init() {
     const el = document.getElementById('map-canvas');
     if (!el) return;
+    // событие page-load и запуск скрипта могут прийти в любом порядке: вторую карту не строим
+    if (map && map.getContainer() === el) return;
     map?.remove();
     placeStage();
 
@@ -189,16 +218,20 @@ const places = (await getCollection('places')).map((p) => ({
       maxBounds: bounds.pad(0.15),
       maxBoundsViscosity: 0.8,
     });
-    // вписываем сам материк, без пустых полей листа
-    const view = L.latLngBounds([H - 1345, 50], [H - 55, 1890]);
-    map.fitBounds(view);
+    // лист целиком на столе, с небольшим запасом по краям
+    map.fitBounds(bounds, { padding: [24, 24] });
     const fitZoom = map.getZoom();
-    map.setMinZoom(fitZoom - 0.4);
-    // дальше этого предела картинка рассыпается на пиксели: её исходник это фото листа
-    map.setMaxZoom(fitZoom + 1.3);
+    map.setMinZoom(fitZoom - 0.15);
+    map.setMaxBounds(bounds.pad(0.2));
+    // дальше этого предела рисунок рассыпается на пиксели: исходник это фото листа
+    map.setMaxZoom(Math.max(0.68, fitZoom + 1));
+    startTable(map, el);
+    sizeWatch?.disconnect();
+    sizeWatch = new ResizeObserver(() => map?.invalidateSize());
+    sizeWatch.observe(el);
     smoothWheel(map, el);
 
-    L.imageOverlay('/map/legendarium.webp', bounds).addTo(map);
+    L.imageOverlay('/map/sheet.webp', bounds).addTo(map);
 
     const panel = document.getElementById('panel')!;
     const hint = document.getElementById('map-hint');
@@ -302,6 +335,37 @@ const places = (await getCollection('places')).map((p) => ({
     }, { passive: false });
   }
 
+  // Стол двигается медленнее листа: параллакс даёт глубину. Свеча мерцает через --f.
+  let tableStop: (() => void) | null = null;
+  function startTable(m: L.Map, host: HTMLElement) {
+    tableStop?.();
+    const table = document.querySelector<HTMLElement>('.map-table');
+    const stage = host.parentElement!;
+    const c0 = m.getCenter();
+    const move = () => {
+      if (!table) return;
+      const k = Math.pow(2, m.getZoom());
+      const c = m.getCenter();
+      const lim = 0.085;
+      const dx = Math.max(-lim * stage.clientWidth, Math.min(lim * stage.clientWidth, -(c.lng - c0.lng) * k * 0.7));
+      const dy = Math.max(-lim * stage.clientHeight, Math.min(lim * stage.clientHeight, (c.lat - c0.lat) * k * 0.7));
+      table.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    };
+    m.on('move', move);
+    move();
+
+    let f = 0.85, target = 0.85, tick = 0, fr = 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const flicker = (now: number) => {
+      if (now > tick) { target = 0.62 + Math.random() * 0.38; tick = now + 90 + Math.random() * 260; }
+      f += (target - f) * 0.12;
+      document.documentElement.style.setProperty('--f', f.toFixed(3));
+      fr = requestAnimationFrame(flicker);
+    };
+    if (!still) fr = requestAnimationFrame(flicker);
+    tableStop = () => { m.off('move', move); cancelAnimationFrame(fr); document.documentElement.style.removeProperty('--f'); };
+  }
+
   // верх карты совпадает с низом шапки, какой бы высоты она ни была
   function placeStage() {
     const header = document.querySelector('.site-header');
@@ -316,9 +380,13 @@ const places = (await getCollection('places')).map((p) => ({
   function onResize() { placeStage(); map?.invalidateSize(); }
 
   document.addEventListener('astro:page-load', init);
+  // при переходе без перезагрузки скрипт может исполниться уже после page-load
+  init();
   document.addEventListener('astro:before-swap', () => {
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', onResize);
+    tableStop?.(); tableStop = null;
+    sizeWatch?.disconnect(); sizeWatch = null;
     map?.remove();
     map = null;
   });

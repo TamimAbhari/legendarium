@@ -25,7 +25,7 @@ export const scenes = {
   // Башня (список библиотеки): без музыки, только ветер
   tower: {
     art: null, // сюда: '/art/tower.jpg'
-    fog: 0.3,
+    fog: 0.04,
     music: null,
     wind: 0.01,
     candle: 0,
