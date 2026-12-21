@@ -58,7 +58,7 @@ const places = (await getCollection('places')).map((p) => ({
   }
   /* стол под листом: при перемещении движется медленнее листа, отсюда ощущение глубины */
   .map-stage { overflow: hidden; background: #0b0908; }
-  .map-table { position: absolute; inset: -9%; pointer-events: none; will-change: transform; }
+  .map-table { position: absolute; inset: 0; pointer-events: none; }
   .map-table img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(0.62) saturate(0.95); }
   .map-table::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 55% 50%, transparent 40%, rgba(0, 0, 0, 0.65) 100%); }
   /* тёплый свет свечи из-за кадра, справа сверху; мерцает вместе со свечой кабинета */
@@ -335,24 +335,11 @@ const places = (await getCollection('places')).map((p) => ({
     }, { passive: false });
   }
 
-  // Стол двигается медленнее листа: параллакс даёт глубину. Свеча мерцает через --f.
+  // Стол неподвижен. Свеча мерцает через --f.
   let tableStop: (() => void) | null = null;
   function startTable(m: L.Map, host: HTMLElement) {
     tableStop?.();
-    const table = document.querySelector<HTMLElement>('.map-table');
-    const stage = host.parentElement!;
-    const c0 = m.getCenter();
-    const move = () => {
-      if (!table) return;
-      const k = Math.pow(2, m.getZoom());
-      const c = m.getCenter();
-      const lim = 0.085;
-      const dx = Math.max(-lim * stage.clientWidth, Math.min(lim * stage.clientWidth, -(c.lng - c0.lng) * k * 0.7));
-      const dy = Math.max(-lim * stage.clientHeight, Math.min(lim * stage.clientHeight, (c.lat - c0.lat) * k * 0.7));
-      table.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-    };
-    m.on('move', move);
-    move();
+    // фон неподвижен: параллакс отключён
 
     let f = 0.85, target = 0.85, tick = 0, fr = 0;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -363,7 +350,7 @@ const places = (await getCollection('places')).map((p) => ({
       fr = requestAnimationFrame(flicker);
     };
     if (!still) fr = requestAnimationFrame(flicker);
-    tableStop = () => { m.off('move', move); cancelAnimationFrame(fr); document.documentElement.style.removeProperty('--f'); };
+    tableStop = () => { cancelAnimationFrame(fr); document.documentElement.style.removeProperty('--f'); };
   }
 
   // верх карты совпадает с низом шапки, какой бы высоты она ни была
