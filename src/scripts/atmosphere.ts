@@ -113,7 +113,7 @@ function buildWind(c: AudioContext, dest: AudioNode): GainNode {
 }
 
 /* Свеча: настоящая запись горящей свечи (CC0, roisingleeson) в бесшовной петле. Если файл не загрузился, остаётся синтез ниже. */
-const CANDLE_GAIN = 1.0; // громкость записи свечи; общий уровень задаётся scene.candle в scenes.ts
+const CANDLE_GAIN = 0.25; // громкость записи свечи; общий уровень задаётся scene.candle в scenes.ts
 let candleReal = false;
 let candleLevel: GainNode | null = null;
 let hushGain: GainNode | null = null;
@@ -290,7 +290,7 @@ function bell(freq: number) {
 }
 
 /** Звук перелистывания: настоящие записи (CC0, StarNinjas), случайная на каждый раз; если не загрузились, синтез. */
-const PAPER_VOLUME = 0.5; // громкость записей, 0..1 (записи нормализованы к тихому уровню)
+const PAPER_VOLUME = 0.25; // громкость записей, 0..1 (записи нормализованы к тихому уровню)
 const FLIP_FILES = [1, 3, 4, 5, 6, 8, 9, 10].map((n) => `/audio/flip/flip${n}.m4a`);
 let flipBuffers: AudioBuffer[] = [];
 let flipsLoading = false;

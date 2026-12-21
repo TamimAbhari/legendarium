@@ -71,12 +71,16 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
     background: radial-gradient(ellipse 52% 70% at 93% 43%, rgba(255, 168, 72, 0.22), rgba(255, 140, 50, 0.08) 45%, transparent 72%);
     mix-blend-mode: screen;
     opacity: var(--f, 0.85);
+    transform-origin: 93% 43%;
+    transform: translateX(calc(var(--fx, 0) * 0.25%)) scale(calc(0.985 + var(--f, 0.85) * 0.03));
   }
   .study-flame {
     position: absolute;
     left: 94.7%; top: 35.5%;
     width: 4.5%; aspect-ratio: 1;
-    transform: translate(-50%, -50%);
+    /* покачивание: --fx (-1..1) сдвиг в сторону, --fs (0..1) вытягивание вверх; задаёт скрипт */
+    transform-origin: 50% 70%;
+    transform: translate(calc(-50% + var(--fx, 0) * 7%), -50%) rotate(calc(var(--fx, 0) * 5deg)) scale(calc(0.94 + var(--fs, 0.4) * 0.1), calc(0.92 + var(--fs, 0.4) * 0.3));
     background: radial-gradient(circle, rgba(255, 214, 140, 0.55), rgba(255, 170, 70, 0.18) 45%, transparent 70%);
     mix-blend-mode: screen;
     opacity: var(--f, 0.85);
@@ -215,10 +219,20 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
 
     // ---- свеча: сглаженный случайный шум даёт живое мерцание ----
     let f = 0.85, target = 0.85, fr = 0, tick = 0;
+    let gust = 0, gustS = 0, gustAt = 0, fs = 0.4;
     const flicker = (now: number) => {
       if (now > tick) { target = 0.62 + Math.random() * 0.38; tick = now + 90 + Math.random() * 260; }
       f += (target - f) * 0.12;
-      document.documentElement.style.setProperty('--f', f.toFixed(3));
+      // покачивание огонька: два медленных колебания плюс редкие порывы сквозняка
+      if (now > gustAt) { gust = (Math.random() - 0.5) * 1.6; gustAt = now + 700 + Math.random() * 2200; }
+      gustS += (gust - gustS) * 0.04;
+      const sway = Math.sin(now / 1300) * 0.35 + Math.sin(now / 470 + 1.7) * 0.2 + gustS;
+      const fx = Math.max(-1, Math.min(1, sway));
+      fs += ((f - 0.62) / 0.38 - fs) * 0.15; // выше при ярком свете
+      const rs = document.documentElement.style;
+      rs.setProperty('--f', f.toFixed(3));
+      rs.setProperty('--fx', fx.toFixed(3));
+      rs.setProperty('--fs', Math.max(0, Math.min(1, fs)).toFixed(3));
       fr = requestAnimationFrame(flicker);
     };
     if (!still) fr = requestAnimationFrame(flicker);
@@ -306,7 +320,7 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
 
     cleanup = () => {
       cancelAnimationFrame(fr);
-      document.documentElement.style.removeProperty('--f');
+      ['--f', '--fx', '--fs'].forEach((k) => document.documentElement.style.removeProperty(k));
       document.removeEventListener('keydown', onKey);
       sheet.removeEventListener('wheel', onWheel);
       sheet.removeEventListener('touchstart', onTouchStart);
