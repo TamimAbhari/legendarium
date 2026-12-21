@@ -314,5 +314,6 @@ const shelf = shelves.find((s) => s.id === book.data.shelf);
   }
 
   document.addEventListener('astro:page-load', init);
+  init(); // скрипт мог исполниться после page-load
   document.addEventListener('astro:before-swap', () => { cleanup?.(); cleanup = null; });
 </script>

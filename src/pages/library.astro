@@ -199,16 +199,20 @@ const groups = shelves
   function bindDive() {
     const stage = document.querySelector('.tower-stage');
     if (!stage || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    document.querySelectorAll<HTMLAnchorElement>('.tower-shelf a').forEach((a) =>
+    document.querySelectorAll<HTMLAnchorElement>('.tower-shelf a').forEach((a) => {
+      if (a.dataset.dive) return;
+      a.dataset.dive = '1';
       a.addEventListener('click', (e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         e.preventDefault();
         stage.classList.add('diving');
         setTimeout(() => navigate(a.href), 850);
-      }),
-    );
+      });
+    });
   }
 
   document.addEventListener('astro:page-load', () => { start(); bindDive(); });
+  // скрипт мог исполниться после page-load
+  start(); bindDive();
   document.addEventListener('astro:before-swap', () => cancelAnimationFrame(raf));
 </script>

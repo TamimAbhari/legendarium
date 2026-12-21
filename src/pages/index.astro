@@ -166,7 +166,10 @@ import Base from '../layouts/Base.astro';
       gate.classList.add('open');
       return;
     }
-    document.getElementById('enter')?.addEventListener('click', () => {
+    const btn = document.getElementById('enter');
+    if (!btn || btn.dataset.bound) return; // уже привязана
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', () => {
       atmosphere.setSound(true);
       atmosphere.bell(196);
       gate.classList.add('open');
@@ -174,4 +177,6 @@ import Base from '../layouts/Base.astro';
     }, { once: true });
   }
   document.addEventListener('astro:page-load', initGate);
+  // на медленной загрузке скрипт может исполниться уже после page-load
+  initGate();
 </script>
