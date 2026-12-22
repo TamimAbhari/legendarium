@@ -20,7 +20,7 @@ const defaultDescription =
 const { title, description = defaultDescription, noindex = false, scene = 'quiet' } = Astro.props;
 const fullTitle = title ? `${title} · ${siteName}` : siteName;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const ogImage = new URL('/art/og.jpg', Astro.site);
+const ogImage = new URL('/art/og-shield.jpg', Astro.site);
 const path = Astro.url.pathname;
 const inLibrary = path.startsWith('/library/');
 ---
