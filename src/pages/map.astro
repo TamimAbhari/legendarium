@@ -17,6 +17,7 @@ const places = (await getCollection('places')).map((p) => ({
   what: p.data.what,
   role: p.data.role,
 }));
+const STUB = 'Справка пока не написана.'; // заглушку роботам не показываем
 ---
 
 <Base scene="map" title="Карта" description="Карта мира: нажми на название места, и тебе расскажут, что это и какую роль оно сыграло.">
@@ -42,10 +43,24 @@ const places = (await getCollection('places')).map((p) => ({
     </div>
   </div>
 
+  <!-- Те же справки обычным текстом: для поисковиков, ИИ и программ чтения с экрана.
+       Карту рисует скрипт, а многие роботы скрипты не выполняют. -->
+  <section class="map-text">
+    <h1>Карта мира</h1>
+    {places.map((p) => (
+      <article>
+        <h2>{p.title}</h2>
+        <p>{p.kindLabel}. {p.what}</p>
+        {p.role !== STUB && <p>{p.role}</p>}
+      </article>
+    ))}
+  </section>
+
   <script type="application/json" id="places-data" set:html={JSON.stringify(places)} />
 </Base>
 
 <style is:global>
+  .map-text { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Страница карты занимает ровно экран: шапка всегда на виду, прокрутки нет */
   body:has(.map-stage) { overflow: hidden; }
   body:has(.map-stage) .site-footer { display: none; }
